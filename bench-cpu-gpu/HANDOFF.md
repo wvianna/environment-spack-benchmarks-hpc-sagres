@@ -128,6 +128,8 @@ Nenhum `spack install` foi executado.
 - `docs/CLUSTER-INVENTORY.md`, `docs/PROJECT-STATUS.md`,
   `docs/INSTALLATION-LOG.md`, `docs/VALIDATION-REPORT.md`.
 - `docs/BENCHMARK-REPORT.md` — relatório ilustrado com diagramas Mermaid.
+- `artigo/` — artigo científico em LaTeX (`main.tex`, `sections/`, `references.bib`,
+  diagramas TikZ em `figures/`) e `artigo/main.pdf` compilado, versionado.
 - `README.md`, `.gitignore`, `HANDOFF.md`.
 - `reports/` — CSVs com amostras, metadados e logs (não versionado);
   `reports/archive-campaign-1-2/` preserva as campanhas sem amostras.

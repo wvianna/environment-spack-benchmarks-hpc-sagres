@@ -1,0 +1,84 @@
+\section{Fundamentação teórica e trabalhos relacionados}
+\label{sec:literatura}
+
+\subsection{GEMM e o custo de comunicação}
+
+A operação GEMM calcula $C = \alpha A B + \beta C$ com matrizes densas. Para
+matrizes quadradas de ordem $N$, o número de operações de ponto flutuante é
+$2N^3$, enquanto o volume mínimo de dados envolvido é de três matrizes, ou
+$12N^2$ bytes em precisão simples. A razão entre esses dois números é a
+\emph{intensidade aritmética} do problema em relação à memória:
+
+\begin{equation}
+  I(N) = \frac{2N^{3}}{12N^{2}} = \frac{N}{6}\ \ [\text{FLOP/byte}].
+  \label{eq:intensidade}
+\end{equation}
+
+O modelo \emph{roofline} \cite{williams2009roofline} compara essa intensidade com
+a razão entre vazão de pico e largura de banda da plataforma (o
+\emph{machine balance}). Quando $I$ é menor que esse limiar, o desempenho é
+limitado por memória; quando é maior, por capacidade de cálculo. A
+\eqnref{eq:intensidade} mostra que GEMM melhora com $N$: dobrar a ordem da
+matriz dobra a intensidade aritmética. Esse é o argumento teórico para esperar
+que problemas maiores amortizem melhor o custo fixo de comunicação --- no caso
+de GPU, as transferências entre memória do host e memória do dispositivo.
+
+\subsection{Leis de escalonamento}
+
+Amdahl \cite{amdahl1967validity} formaliza o limite do ganho ao paralelizar com
+$p$ unidades de execução quando uma fração $f$ do trabalho é estritamente
+serial:
+
+\begin{equation}
+  S(p) = \frac{1}{f + \dfrac{1-f}{p}}.
+  \label{eq:amdahl}
+\end{equation}
+
+Invertendo a \eqnref{eq:amdahl}, é possível \emph{estimar} a fração serial a
+partir do ganho medido:
+
+\begin{equation}
+  f = \frac{\dfrac{1}{S} - \dfrac{1}{p}}{1 - \dfrac{1}{p}}.
+  \label{eq:amdahl-inv}
+\end{equation}
+
+Gustafson \cite{gustafson1988reevaluating} argumenta que, em problemas cujo
+tamanho cresce com a capacidade de cálculo, o escalonamento observado é melhor
+que o previsto pela lei de Amdahl com carga fixa. Neste trabalho, a
+\eqnref{eq:amdahl-inv} é usada apenas como instrumento descritivo para o
+escalonamento de uma para duas GPUs no mesmo nó, não como previsão.
+
+\subsection{Bibliotecas de álgebra linear}
+
+Do lado da CPU, a especificação BLAS define três níveis de operações; o nível 3,
+que inclui GEMM, foi padronizado por Dongarra et al. \cite{dongarra1990blas} e é
+o que permite trocar implementações sem alterar o código do usuário. OpenBLAS
+\cite{openblas} é uma implementação de código aberto com despacho dinâmico por
+arquitetura, o que permite obter bom desempenho em processadores x86 sem
+recompilar por máquina. Do lado da GPU, cuBLAS \cite{cublas} implementa a mesma
+interface sobre dispositivos NVIDIA, com a diferença prática de que os dados
+residem em memória separada e precisam ser transferidos explicitamente.
+
+Essa separação de memórias é a razão pela qual comparar tempo de kernel com
+tempo de CPU é uma comparação injusta para a GPU: o tempo de CPU já inclui todo
+o acesso à memória, enquanto o tempo de kernel não inclui o transporte dos
+dados. A literatura de \emph{benchmarking} científico insiste que a métrica
+precisa declarar o que está sendo medido \cite{hoefler2015benchmarking};
+por isso este trabalho reporta as duas grandezas separadamente.
+
+\subsection{Gerenciamento de ambiente e submissão}
+
+Spack \cite{gamblin2015spack} propõe descrever a pilha de software por
+especificações declarativas, com resolução de dependências registrada em um
+arquivo de \emph{lock}. Isso atende à exigência de que o ambiente faça parte do
+resultado experimental: o mesmo conjunto de fontes, compiladores e variantes
+pode ser reconstruído ou auditado. Slurm \cite{yoo2003slurm} é o gerenciador de
+recursos responsável por alocar nós, CPUs e dispositivos GPU, e por registrar
+tempo, código de retorno e nó utilizado em cada execução --- informações que
+compõem os metadados de cada medição.
+
+O trabalho descrito aqui não propõe um novo algoritmo nem um novo kernel. A
+contribuição é metodológica e empírica: um protocolo que combina ambiente
+declarativo, binário único, amostragem hierárquica e separação explícita entre
+tempo de kernel e tempo \emph{end-to-end}, aplicado a um cluster acadêmico real
+em condição de uso compartilhado.

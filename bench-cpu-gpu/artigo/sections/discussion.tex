@@ -1,0 +1,123 @@
+\section{Discussão}
+\label{sec:discussao}
+
+\subsection{Por que o ganho real é menor que o ganho de kernel}
+
+O resultado mais útil para quem planeja executar uma carga não é o número de
+kernel, mas a diferença entre ele e o ganho observado pelo usuário. Em
+$N=2048$, o ganho de kernel é de $6{,}77$ vezes e o \emph{end-to-end} de $4{,}08$
+vezes: quase 40\% do tempo é gasto em transporte de dados, que a CPU não paga.
+
+A \eqnref{eq:intensidade} explica por que isso depende do tamanho. Para GEMM, a
+intensidade aritmética em relação ao link host--device é $N/6$ FLOP/byte, ou
+seja, 341 FLOP/byte em $N=2048$ e 683 em $N=4096$. Se se compara essa
+intensidade com a razão entre o pico FP32 de uma A2 indicado pelo fabricante
+(4,5 TFLOP/s \cite{nvidia-a2}) e a vazão efetiva medida do link
+($\approx 13$ GB/s), obtém-se um limiar de aproximadamente 346 FLOP/byte. Em
+$N=2048$ o problema está praticamente sobre esse limiar; em $N=4096$ ele já está
+confortavelmente acima. Isso antecipa, sem ajuste de curva, o comportamento
+observado: a fração de transferência cai de 39,7\% para 24,5\% e o ganho
+\emph{end-to-end} sobe de 4,08 para 5,01 vezes.
+
+Cabe sublinhar que essa análise usa a vazão medida, não uma especificação de
+\emph{barramento}. O valor de $\approx 13$ GB/s é uma estimativa derivada dos
+próprios tempos de cópia, e é consistente entre os dois tamanhos e os dois
+sentidos, o que dá confiança ao número sem a ele atribuir precisão de
+\emph{datasheet}.
+
+\subsection{Escalonamento de uma para duas GPUs}
+
+O ganho de $1{,}99$--$2{,}00$ vezes ao passar de uma para duas GPUs, com
+eficiência de 99,6\%, indica que a divisão por linhas não introduz sobrecarga
+relevante neste porte de problema. Aplicando a \eqnref{eq:amdahl-inv} com
+$p = 2$ e $S = 1{,}99$, obtém-se uma fração serial estimada de
+$f \approx 0{,}005$, ou cerca de 0,5\%.
+
+Esse número deve ser lido com cautela e por duas razões. Primeiro, ele é uma
+\emph{estimativa descritiva} derivada de um único ponto de medição, não um
+ajuste de modelo; com apenas dois pontos, qualquer modelo reproduz os dados.
+Segundo, o experimento varia o número de dispositivos mantendo o problema fixo
+(escalonamento forte), de modo que o argumento de Gustafson
+\cite{gustafson1988reevaluating} --- melhor eficiência quando o problema cresce
+com a plataforma --- não é testado aqui. O que se pode afirmar é mais modesto e
+ainda assim útil: para este tamanho, adicionar a segunda placa do nó quase dobra
+a vazão, porque o gargalo não está no host.
+
+Vale notar a diferença conceitual em relação ao tempo: o modo de duas GPUs não
+reporta tempo \emph{end-to-end} porque as transferências de entrada são feitas
+em paralelo, placa a placa, e o custo de sincronização entre elas é implícito
+nos eventos de \emph{stream}. O ganho de 13,5 vezes sobre a CPU também não deve
+ser extrapolado para além de $N$ grande o suficiente para amortizar o envio,
+pela mesma razão discutida na seção anterior.
+
+\subsection{Eficiência em relação ao pico teórico}
+
+As 2.851--2.875 \glops\ por dispositivo correspondem a aproximadamente 63\% do
+pico FP32 indicado pelo fabricante para a A2 (4,5 TFLOP/s
+\cite{nvidia-a2}). Esse patamar é alto para uma biblioteca de uso geral e
+sugere que cuBLAS está selecionando rotinas adequadas ao formato. O valor deve
+ser tratado como indicativo: o pico do fabricante pressupõe condições ideais de
+frequência e refrigeração que um nó compartilhado não garante, e a métrica aqui
+é medida sobre uma matriz quadrada densa, não sobre o melhor caso da biblioteca.
+
+\subsection{Homogeneidade do cluster e o valor de medir a dispersão}
+
+A inversão de ranking entre nós conforme o tamanho, em hardware idêntico, é o
+argumento empírico mais direto contra a prática de rodar uma vez no nó mais
+conveniente e reportar o número. Se o experimento tivesse sido executado apenas
+em \texttt{bartolomeu-dias}, a conclusão seria ``436,6 \glops''; em
+\texttt{vasco-da-gama}, ``435,7''; em \texttt{pedro-alvares-cabral}, ``421,8''.
+Todas as três afirmações seriam verdadeiras para aquele job e todas seriam
+enganosas como descrição do cluster.
+
+A separação entre dispersão interna e entre jobs mostra onde investir esforço de
+medição. Na GPU, a variabilidade entre jobs é de 0,001--0,111 ms, praticamente
+desprezível; aumentar o número de jobs traria pouco. Na CPU do nó com GPU, ela
+chega a 5,4 ms --- o que recomenda justamente o oposto: mais jobs independentes e
+registro da carga do nó no início e no fim de cada execução.
+
+\subsection{Limitações e ameaças à validade}
+\label{sec:limitacoes}
+
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+  \item \textbf{Condição de carga não controlada.} Todos os nós estavam em
+        produção durante a coleta. Os números descrevem o comportamento
+        \emph{sob carga concorrente}, que é o regime real de uso, mas não
+        constituem uma janela controlada. Repetir com alocação exclusiva é
+        condição para publicação como medição de referência.
+  \item \textbf{Janela única.} As 45 amostras de cada configuração provêm de uma
+        janela de poucos minutos. Variação diária, térmica sazonal e mudança de
+        vizinhança no nó não estão representadas. O desenho hierárquico reduz,
+        mas não elimina, essa limitação.
+  \item \textbf{Precisão e formato únicos.} Apenas FP32 e GEMM quadrado denso
+        foram medidos. Não se pode extrapolar para FP64, TF32, FP16, GEMM
+        esparso, \emph{batched} GEMM ou operações limitadas por banda de memória,
+        que têm perfis de desempenho distintos.
+  \item \textbf{Transferências não otimizadas.} As cópias usam
+        \texttt{cudaMemcpy} síncrono com memória paginada, sem \emph{pinned
+        memory} nem \emph{streams}. A fração de 39,7\% em $N=2048$ é, portanto,
+        um limite superior para esta implementação, não para a plataforma.
+  \item \textbf{Escopo de dois dispositivos.} O modo de duas GPUs opera dentro de
+        um único nó. Não há MPI nem comunicação entre nós; não se mediu
+        escalonamento distribuído.
+  \item \textbf{Uma única biblioteca por lado.} OpenBLAS e cuBLAS foram
+        escolhidas por serem as disponíveis no ambiente institucional. Outras
+        implementações (MKL, BLIS, oneMKL) podem apresentar números diferentes.
+  \item \textbf{Metadados de GRES.} A variável de GRES não é exportada pelo
+        Slurm local, de modo que o arquivo de metadados registra ausência de GPU
+        mesmo nos jobs que a utilizaram; a alocação real foi confirmada por
+        consulta ao próprio Slurm e registrada no relatório de validação.
+\end{itemize}
+
+\subsection{Implicações práticas}
+
+Para quem precisa decidir onde executar GEMM FP32 neste cluster, os dados
+sugerem três regras simples. (i) Para problemas pequenos, abaixo de
+aproximadamente $N=2000$, o ganho \emph{end-to-end} da GPU fica próximo de 4
+vezes; a partir daí cresce em direção ao ganho de kernel, e vale a pena preferir
+a GPU sempre que a fila permitir. (ii) Se o resultado precisa voltar ao host uma
+única vez, o custo de transferência é diluído; se o algoritmo exige idas e
+voltas frequentes, o cálculo acima deve ser refeito com o padrão real de
+comunicação. (iii) Como a CPU é mais sensível à carga concorrente que a GPU,
+medições de CPU em nó compartilhado exigem mais repetições para atingir a mesma
+confiança.

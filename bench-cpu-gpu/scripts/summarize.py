@@ -181,6 +181,19 @@ def main() -> int:
                     e2e_max_s=e_stats["max_s"],
                     e2e_cv_pct=e_stats["cv_pct"],
                 )
+        if mode != "cpu":
+            # Pior caso entre os jobs: a validação deve ser julgada pelo erro
+            # máximo observado, não pela média.
+            erros = []
+            for e in entries:
+                bruto = e["row"].get("max_abs_error")
+                if bruto:
+                    try:
+                        erros.append(float(bruto))
+                    except ValueError:
+                        pass
+            if erros:
+                stats["max_abs_error"] = max(erros)
         result_rows.append(stats)
 
     fields = [
@@ -188,7 +201,7 @@ def main() -> int:
         "median_s", "mean_s", "stddev_s", "min_s", "max_s", "cv_pct",
         "gflops", "gflops_mean", "gflops_stddev", "between_job_stddev_s",
         "e2e_median_s", "e2e_mean_s", "e2e_stddev_s", "e2e_min_s", "e2e_max_s",
-        "e2e_cv_pct", "samples_s",
+        "e2e_cv_pct", "max_abs_error", "samples_s",
     ]
     with open(os.path.join(reports, "results.csv"), "w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=fields, extrasaction="ignore")

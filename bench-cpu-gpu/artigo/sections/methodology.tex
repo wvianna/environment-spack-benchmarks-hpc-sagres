@@ -1,0 +1,189 @@
+\section{Materiais e métodos}
+\label{sec:metodo}
+
+\subsection{Infraestrutura}
+\label{sec:infra}
+
+O experimento foi realizado no cluster Escola de Sagres, cuja topologia está na
+\figref{fig:arquitetura}. Todos os nós de cálculo têm o mesmo processador e a
+mesma quantidade de memória; apenas o nó da partição \texttt{gpu} possui
+aceleradores (Tabela~\ref{tab:hardware}). Essa homogeneidade é relevante: ela
+permite atribuir diferenças entre nós a condição de carga, e não a
+heterogeneidade de hardware.
+
+\input{figures/arquitetura}
+
+\begin{table}[tbp]
+\centering
+\caption{Recursos de hardware e software do cluster. Valores obtidos por
+inventário somente leitura no nó de login, em 2026-12-12.}
+\label{tab:hardware}
+\small
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Item} & \textbf{Valor verificado} \\
+\midrule
+Sistema operacional & Rocky Linux 8.9, kernel 4.18.0-513.5.1.el8\_9, x86\_64 \\
+Processador         & AMD EPYC 7302, 2 sockets, 16 núcleos cada, 64 CPUs com SMT, 2 nós NUMA \\
+Memória             & 251 GiB por nó \\
+Cache               & L1d 32 KiB, L2 512 KiB, L3 16 MiB por socket \\
+Conjunto de instruções & AVX2 (AVX-512 não disponível) \\
+GPU (nó \texttt{gpu}) & 2 $\times$ NVIDIA A2, compute capability 8.6, 15.356 MiB \\
+Driver NVIDIA       & 550.54.14 \\
+Gerenciador de jobs & Slurm 23.11.8, partições \texttt{cpu} (2 nós) e \texttt{gpu} (1 nó, \texttt{gpu:2}) \\
+Sistema de arquivos & \texttt{/home} e \texttt{/opt/software} em NFS4, visíveis em todos os nós \\
+Tempo máximo de fila & ilimitado em ambas as partições (observado) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Ambiente de software reprodutível}
+\label{sec:ambiente}
+
+O ambiente é declarado em \texttt{spack.yaml} e resolvido em \texttt{spack.lock},
+ambos versionados (Tabela~\ref{tab:ambiente}). Duas decisões merecem registro.
+
+A primeira é a \textbf{reutilização}. Antes de qualquer instalação, foi feito um
+inventário do que já existia na árvore do usuário; \texttt{cmake},
+\texttt{ninja} e \texttt{openblas} já estavam instalados. O manifesto fixa
+exatamente essas versões e o concretizador foi executado com reuso, resultando
+em três especificações aproveitadas e nenhum pacote compilado. Instalação
+redundante é falha de planejamento, não zelo.
+
+A segunda é a \textbf{declaração do \emph{toolkit} CUDA como externo}. O cluster
+fornece CUDA 12.4.1 em árvore institucional somente leitura, compatível com o
+driver 550.54.14. O manifesto o declara com \texttt{buildable: false}, e o
+prefixo é resolvido em tempo de execução pela leitura do \texttt{spack.lock},
+nunca por uma chamada a \texttt{spack spec} dentro do job --- comportamento que
+dispara tentativa de \emph{bootstrap} e trava em nós sem acesso externo.
+
+O alvo de microarquitetura foi fixado em \texttt{zen}, e não em
+\texttt{native}. O nó de login detém \texttt{zen2} e os nós de cálculo
+\texttt{zen2} com AVX2; fixar o alvo garante que o binário compilado uma vez
+execute em todos os nós sem recompilação, condição necessária para que as
+comparações usem o mesmo código-objeto.
+
+\begin{table}[tbp]
+\centering
+\caption{Conteúdo do ambiente declarado (\texttt{spack.yaml}), com a origem de
+cada especificação.}
+\label{tab:ambiente}
+\small
+\begin{tabularx}{\textwidth}{@{}llX@{}}
+\toprule
+\textbf{Pacote} & \textbf{Especificação} & \textbf{Origem} \\
+\midrule
+\texttt{cmake}    & \texttt{3.27.9}                        & já instalado na árvore do usuário (reutilizado) \\
+\texttt{ninja}    & \texttt{1.11.1}                        & já instalado (reutilizado) \\
+\texttt{openblas} & \texttt{0.3.26 threads=openmp}         & já instalado (reutilizado) \\
+\texttt{cuda}     & \texttt{12.4.1}                        & externo institucional, \texttt{buildable: false} \\
+\midrule
+Concretizador & \texttt{unify: true}, \texttt{reuse: true} & uma configuração por dependência \\
+Alvo          & \texttt{zen}                           & compatível com login e nós de cálculo \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+A variante \texttt{threads=openmp} do OpenBLAS é obrigatória para o desenho
+experimental: sem ela, a variável \texttt{OMP\_NUM\_THREADS} não governa o
+paralelismo da biblioteca e as medições de CPU deixariam de ser comparáveis
+entre si.
+
+\subsection{Carga de trabalho e binário único}
+\label{sec:carga}
+
+O binário \texttt{gemm\_bench} é escrito em C++17 e implementa três modos com o
+mesmo código-objeto: CPU via \texttt{cblas\_sgemm}, uma GPU via
+\texttt{cublasSgemm} e duas GPUs por divisão de linhas da matriz $A$. As
+matrizes são preenchidas com sementes fixas (42 para $A$, 1337 para $B$), o que
+torna a entrada determinística e a comparação numérica possível.
+
+Cada modo executa uma repetição de aquecimento, descartada, seguida de $R$
+repetições medidas. A medição de GPU sincroniza o dispositivo antes e depois do
+lançamento do kernel, garantindo que o tempo capturado corresponda à execução
+completa e não apenas ao enfileiramento assíncrono.
+
+O \textbf{tempo de kernel} cobre apenas a chamada à biblioteca. O \textbf{tempo
+\emph{end-to-end}} de uma GPU acrescenta a transferência host$\rightarrow$device
+das duas matrizes de entrada e a transferência device$\rightarrow$host do
+resultado. As duas grandezas são reportadas separadamente e nunca tratadas como
+intercambiáveis.
+
+Como o modo multi-GPU não usa MPI, ele não é \emph{multi-nó}: as duas placas
+compartilham o mesmo processador host e a mesma memória do nó. Isso é
+explicitado aqui para evitar a leitura equivocada de que se mediu escalonamento
+distribuído.
+
+\subsection{Desenho amostral}
+\label{sec:amostragem}
+
+A coleta é hierárquica, com dois níveis de repetição:
+
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+  \item \textbf{intra-job}: $R = 15$ repetições medidas dentro de um mesmo
+        processo, capturando ruído de curto prazo (escalonamento de threads,
+        variação de frequência, interferência momentânea);
+  \item \textbf{entre jobs}: $K = 3$ jobs independentes por configuração,
+        capturando estados de carga diferentes do nó.
+\end{itemize}
+
+Cada configuração (combinação de nó, modo e tamanho) resulta, portanto, em
+$K \times R = 45$ amostras agrupadas. A separação dos dois níveis permite
+distinguir instabilidade de medição de variabilidade ambiental --- distinção que
+uma única execução longa não oferece.
+
+Os jobs foram submetidos a partir da raiz do projeto, com direcionamento
+explícito de nó na partição \texttt{cpu} (\texttt{sbatch -w}) e alocação de GPU
+por \texttt{-{}-gres=gpu:\{1,2\}}. Cada job requisitou 8 CPUs, 16 GB de memória
+e 10 minutos de limite, e todos concluíram em menos de 20 segundos.
+
+\subsection{Métricas}
+\label{sec:metricas}
+
+Para $n$ amostras de tempo $t_i$, usam-se média, desvio padrão amostral,
+coeficiente de variação ($CV$) e extremos:
+
+\begin{equation}
+  \bar{t} = \frac{1}{n}\sum_{i=1}^{n} t_i, \qquad
+  s = \sqrt{\frac{1}{n-1}\sum_{i=1}^{n}\left(t_i - \bar{t}\right)^{2}}, \qquad
+  CV = 100\,\frac{s}{\bar{t}} \ \ [\%].
+  \label{eq:estatistica}
+\end{equation}
+
+O desempenho é calculado \emph{por amostra} e só depois resumido, porque a
+transformação é não linear:
+
+\begin{equation}
+  P_i = \frac{2N^{3}}{t_i \cdot 10^{9}}\ \ [\glops], \qquad
+  \bar{P} = \frac{1}{n}\sum_{i=1}^{n} P_i .
+  \label{eq:gflops}
+\end{equation}
+
+Calcular $\bar{P}$ a partir de $\bar{t}$ seria incorreto; a
+\eqnref{eq:gflops} evita esse erro. O \emph{speedup} é a razão entre os tempos
+médios da CPU e da GPU do \emph{mesmo nó}, e sua incerteza é propagada tratando
+as duas medições como independentes:
+
+\begin{equation}
+  S = \frac{\bar{t}_c}{\bar{t}_g}, \qquad
+  \frac{\sigma_S}{S} = \sqrt{
+    \left(\frac{s_c}{\bar{t}_c}\right)^{2} +
+    \left(\frac{s_g}{\bar{t}_g}\right)^{2}} .
+  \label{eq:speedup}
+\end{equation}
+
+\subsection{Validação numérica}
+\label{sec:validacao-metodo}
+
+Instalar e executar não é validar. Para cada execução em GPU, o binário refaz a
+multiplicação na CPU com OpenBLAS e compara elemento a elemento, reportando o
+erro absoluto máximo e abortando com código diferente de zero se o erro exceder
+a tolerância ou se o resultado contiver \texttt{NaN} ou infinito. A tolerância
+adotada é $0{,}05$, folgada de propósito, por ser compatível com a diferença de
+ordem de somatório esperada em FP32; o valor medido é reportado para que a
+margem real fique visível.
+
+Além da validação numérica, cada job grava um arquivo de metadados com nó,
+identificador do job, partição, número de threads, variante do OpenBLAS, versão
+do \texttt{nvcc}, versão do driver e UUID das GPUs utilizadas. Sem esse
+contexto, um número não é evidência.

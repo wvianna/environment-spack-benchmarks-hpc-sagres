@@ -147,6 +147,7 @@ scripts/              env-common, build, slurm-common, submit-all, summarize, ma
 jobs/                 sbatch do comparativo
 docs/                 inventário, status, instalação, validação e relatório ilustrado
 docs/images/          figuras PNG do relatório (versionadas)
+artigo/               artigo científico em LaTeX + main.pdf compilado (versionado)
 reports/              resultados e metadados (não versionado)
 ```
 
@@ -177,3 +178,6 @@ o `target`.
 Relatório ilustrado com diagramas Mermaid:
 [`docs/BENCHMARK-REPORT.md`](docs/BENCHMARK-REPORT.md). Evidências e classificação de
 testes: [`docs/VALIDATION-REPORT.md`](docs/VALIDATION-REPORT.md).
+
+Artigo científico com os dados consolidados, em LaTeX, com o PDF compilado
+versionado: [`artigo/main.pdf`](artigo/main.pdf).

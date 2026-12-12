@@ -157,6 +157,22 @@ python3 scripts/make_figures.py reports docs/images
 - Só lê `results.csv`/`comparisons.csv`; não recalcula nem reexecuta benchmark.
 - Verificado: nenhum pixel de tinta na borda das imagens (sem rótulo cortado).
 
+## Artigo científico — 2026-12-12 15:18 -03
+
+```bash
+cd artigo && latexmk -pdf -interaction=nonstopmode main.tex
+```
+
+- 17 páginas, 953 KB; 7 figuras de dados (reaproveitadas de `docs/images` via
+  `\graphicspath`) e 2 diagramas TikZ.
+- Compilação sem erros; único aviso é `fontmap entry for 'cob' already exists`
+  (duplicidade no mapa de fontes local, inofensiva).
+- Limitação do ambiente TeX local (TeX Live 2018): sem TFM de Latin Modern e sem
+  hifenização pt-BR. Preâmbulo usa Computer Modern em OT1, sem `babel`, e compensa
+  com `\emergencystretch`. Instruções para reintroduzir T1 + babel estão comentadas
+  no `main.tex` e no `artigo/README.md`.
+- `artigo/main.pdf` é entregável e permanece versionado; auxiliares são ignorados.
+
 ## Pendências
 
 - Repetir em janela exclusiva para publicar desempenho como medição controlada

@@ -8,6 +8,21 @@ reports/
 *.pyc
 __pycache__/
 
+# LaTeX: auxiliares descartáveis; o PDF compilado é entregável.
+artigo/*.aux
+artigo/*.bbl
+artigo/*.blg
+artigo/*.fdb_latexmk
+artigo/*.fls
+artigo/*.log
+artigo/*.out
+artigo/*.run.xml
+artigo/*.toc
+artigo/*.synctex.gz
+artigo/sections/*.aux
+artigo/figures/*.aux
+!artigo/main.pdf
+
 # Editor / SO
 .vscode/
 .DS_Store

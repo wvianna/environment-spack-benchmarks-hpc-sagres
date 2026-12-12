@@ -1,0 +1,263 @@
+\section{Resultados}
+\label{sec:resultados}
+
+Todos os resultados desta seção vêm de 15 jobs concluídos com código de retorno
+zero, distribuídos nos três nós, totalizando 45 amostras por configuração. Os
+nós estavam em uso compartilhado durante a coleta; a
+\secref{sec:discussao} discute o efeito disso sobre a interpretação.
+
+\subsection{Desempenho absoluto}
+\label{sec:desempenho}
+
+A Tabela~\ref{tab:resultados} apresenta as estatísticas completas por
+configuração. A \figref{fig:gflops-2048} e a \figref{fig:gflops-4096} mostram as
+mesmas médias com barras de erro de um desvio padrão.
+
+\begin{table}[tbp]
+\centering
+\caption{Estatísticas de tempo e desempenho por configuração (45 amostras cada:
+3 jobs $\times$ 15 repetições). Média $\pm$ desvio padrão amostral.}
+\label{tab:resultados}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+\textbf{Nó} & \textbf{Modo} & $N$ & \textbf{Média (ms)} & \textbf{DP (ms)} &
+\textbf{CV (\%)} & \textbf{GFLOP/s} & \textbf{DP} \\
+\midrule
+\texttt{bartolomeu-dias}    & CPU   & 2048 & 39,353  & 0,262 & 0,67 & 436,6 & 2,9 \\
+\texttt{vasco-da-gama}      & CPU   & 2048 & 40,484  & 0,228 & 0,56 & 424,4 & 2,4 \\
+\texttt{pedro-alvares-cabral} & CPU & 2048 & 40,775  & 1,430 & 3,51 & 421,8 & 14,7 \\
+\texttt{pedro-alvares-cabral} & 1 GPU & 2048 & 6,026 & 0,039 & 0,65 & 2.851,3 & 18,5 \\
+\texttt{pedro-alvares-cabral} & 2 GPUs & 2048 & 3,013 & 0,004 & 0,12 & 5.702,8 & 7,1 \\
+\midrule
+\texttt{bartolomeu-dias}    & CPU   & 4096 & 327,849 & 1,318 & 0,40 & 419,2 & 1,7 \\
+\texttt{vasco-da-gama}      & CPU   & 4096 & 315,491 & 2,452 & 0,78 & 435,7 & 3,4 \\
+\texttt{pedro-alvares-cabral} & CPU & 4096 & 317,612 & 5,726 & 1,80 & 432,9 & 7,7 \\
+\texttt{pedro-alvares-cabral} & 1 GPU & 4096 & 47,807 & 0,161 & 0,34 & 2.874,9 & 9,7 \\
+\texttt{pedro-alvares-cabral} & 2 GPUs & 4096 & 23,977 & 0,158 & 0,66 & 5.732,4 & 38,3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.92\textwidth]{fig1-gflops-n2048.png}
+\caption{Desempenho por configuração para $N = 2048$. Barras: média de 45
+amostras; haste: um desvio padrão amostral. Azul, CPU com OpenBLAS e 8 threads;
+vermelho, uma GPU A2; verde, duas GPUs A2. Escala a partir de zero.}
+\label{fig:gflops-2048}
+\end{figure}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.92\textwidth]{fig2-gflops-n4096.png}
+\caption{Desempenho por configuração para $N = 4096$, mesma convenção da
+\figref{fig:gflops-2048}. Comparando as duas figuras, a GPU mantém o patamar
+enquanto a CPU varia pouco, o que desloca o ganho relativo.}
+\label{fig:gflops-4096}
+\end{figure}
+
+Três observações decorrem diretamente da tabela. Primeiro, a CPU entrega
+419--437 \glops\ em todos os nós e tamanhos, com dispersão pequena no caminho
+CPU: o coeficiente de variação fica entre 0,40\% e 0,78\% nos nós com menos
+carga concorrente. Segundo, cada GPU A2 estabiliza em 2.851--2.875 \glops,
+independentemente de $N$, e o par entrega 5.703--5.732 \glops. Terceiro, o nó
+com GPU apresenta o maior coeficiente de variação no caminho CPU (3,51\% em
+$N=2048$ e 1,80\% em $N=4096$), consistente com o fato de que nele a CPU
+disputa recursos com os jobs que ocupam as placas.
+
+A \figref{fig:cv} compara a variabilidade relativa de todas as configurações. A
+GPU é consistentemente mais estável que a CPU no mesmo nó, chegando a 0,12\% no
+modo de duas GPUs.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.95\textwidth]{fig6-variabilidade.png}
+\caption{Coeficiente de variação por configuração. Linhas tracejadas marcam 1\%
+e 5\% como referência de leitura. O caminho CPU do nó com GPU é o mais ruidoso;
+os modos de GPU ficam abaixo de 0,7\%.}
+\label{fig:cv}
+\end{figure}
+
+\subsection{Speedup e sua incerteza}
+\label{sec:speedup}
+
+A Tabela~\ref{tab:speedup} consolida os ganhos, com incerteza propagada pela
+\eqnref{eq:speedup}, e a \figref{fig:speedup} os representa graficamente.
+
+\begin{table}[tbp]
+\centering
+\caption{Speedup sobre a CPU do mesmo nó, média $\pm$ desvio padrão propagado.
+``kernel'' considera apenas a chamada à biblioteca; ``end-to-end'' inclui as
+transferências host$\leftrightarrow$device.}
+\label{tab:speedup}
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Comparação} & $N = 2048$ & $N = 4096$ \\
+\midrule
+CPU $\rightarrow$ 1 GPU (kernel)      & $6{,}77 \pm 0{,}24$ & $6{,}64 \pm 0{,}12$ \\
+CPU $\rightarrow$ 1 GPU (end-to-end)  & $4{,}08 \pm 0{,}14$ & $5{,}01 \pm 0{,}09$ \\
+CPU $\rightarrow$ 2 GPUs (kernel)     & $13{,}54 \pm 0{,}47$ & $13{,}25 \pm 0{,}25$ \\
+1 GPU $\rightarrow$ 2 GPUs (kernel)   & $2{,}00 \pm 0{,}01$ & $1{,}99 \pm 0{,}01$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.92\textwidth]{fig3-speedup.png}
+\caption{Ganho de kernel da GPU sobre a CPU, por tamanho de matriz. Hastes:
+incerteza propagada. O ganho \emph{end-to-end} de uma GPU, que inclui
+transferências, é menor e consta na nota do próprio gráfico e na
+Tabela~\ref{tab:speedup}.}
+\label{fig:speedup}
+\end{figure}
+
+O contraste entre as duas primeiras linhas da tabela é o resultado central deste
+trabalho: o ganho de kernel (cerca de $6{,}7$ vezes) superestima o ganho que o
+usuário observa. Quando as transferências entram na conta, o ganho cai para
+$4{,}08$ vezes em $N=2048$ e $5{,}01$ vezes em $N=4096$.
+
+\subsection{Decomposição do tempo}
+\label{sec:decomposicao}
+
+A \figref{fig:fases} decompõe o tempo \emph{end-to-end} de uma GPU nas três
+fases do \emph{pipeline}. A Tabela~\ref{tab:fases} quantifica cada parcela.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.95\textwidth]{fig4-tempo-por-fase.png}
+\caption{Decomposição do tempo de uma GPU nos dois tamanhos. Barras empilhadas em
+escala real; cada segmento traz tempo absoluto e fração percentual. Azul: envio
+host$\rightarrow$device; vermelho: kernel cuBLAS; âmbar: retorno
+device$\rightarrow$host.}
+\label{fig:fases}
+\end{figure}
+
+\begin{table}[tbp]
+\centering
+\caption{Decomposição do tempo \emph{end-to-end} de uma GPU. As transferências
+são medidas uma vez por job; o kernel é a média das 45 amostras.}
+\label{tab:fases}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+$N$ & \textbf{H2D (ms)} & \textbf{Kernel (ms)} & \textbf{D2H (ms)} &
+\textbf{Total (ms)} & \textbf{Transferência (\%)} \\
+\midrule
+2048 & 2,586 (25,9\%)  & 6,026 (60,3\%)  & 1,382 (13,8\%) & $9{,}994 \pm 0{,}042$  & \textbf{39,7} \\
+4096 & 10,270 (16,2\%) & 47,807 (75,5\%) & 5,268 (8,3\%)  & $63{,}345 \pm 0{,}158$ & \textbf{24,5} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A fração de transferência cai de 39,7\% para 24,5\% quando $N$ dobra, exatamente
+na direção prevista pela \eqnref{eq:intensidade}: o trabalho cresce com $N^3$,
+o volume transferido cresce com $N^2$. Das duas parcelas, a de envio (H2D) é a
+maior, porque move duas matrizes, contra uma no retorno.
+
+Dividindo o volume transferido pelo tempo medido, obtém-se a vazão efetiva do
+link host--device: em $N=2048$, $32$ MiB de entrada em $2{,}586$ ms resultam em
+$13{,}0$ GB/s, e o retorno de $16$ MiB em $1{,}382$ ms resulta em
+$12{,}1$ GB/s. Em $N=4096$ os valores são $13{,}1$ GB/s (envio de $128$ MiB) e
+$12{,}7$ GB/s (retorno de $64$ MiB). A faixa estreita entre os quatro valores
+($12{,}1$--$13{,}1$ GB/s) indica que a vazão do link é estável nos dois sentidos
+e que a diferença de ganho \emph{end-to-end} entre os dois tamanhos vem da
+mudança de proporção entre cálculo e comunicação, não de variação do link.
+
+\subsection{Homogeneidade entre nós}
+\label{sec:nos}
+
+A \figref{fig:cpu-nos} compara o caminho CPU nos três nós. A ordem entre eles
+\emph{inverte} conforme o tamanho: em $N=2048$ lidera
+\texttt{bartolomeu-dias} (436,6 \glops), seguido de \texttt{vasco-da-gama}
+(424,4) e \texttt{pedro-alvares-cabral} (421,8); em $N=4096$ a ordem é
+\texttt{vasco-da-gama} (435,7), \texttt{pedro-alvares-cabral} (432,9) e
+\texttt{bartolomeu-dias} (419,2).
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.92\textwidth]{fig5-cpu-por-no.png}
+\caption{Desempenho da CPU por nó e tamanho. O eixo começa em zero de propósito:
+as diferenças entre nós são de poucos por cento e um eixo truncado as
+transformaria em algo visualmente maior do que os dados sustentam.}
+\label{fig:cpu-nos}
+\end{figure}
+
+Uma inversão de ranking entre duas condições, em hardware idêntico, é assinatura
+de ruído de carga e não de diferença arquitetural. A amplitude das diferenças
+(0,6\% a 3,8\%) é, além disso, menor que a dispersão do nó mais carregado. A
+leitura defensável é, portanto, que os três nós são equivalentes para esta carga
+nas condições observadas.
+
+\subsection{Repetibilidade entre execuções}
+\label{sec:repetibilidade}
+
+A Tabela~\ref{tab:entre-jobs} reporta o desvio padrão entre as medianas dos três
+jobs de cada configuração --- uma medida de repetibilidade de curto prazo, mais
+exigente que a dispersão interna.
+
+\begin{table}[tbp]
+\centering
+\caption{Desvio padrão entre as medianas dos três jobs independentes de cada
+configuração (ms). Valores menores indicam maior repetibilidade entre
+execuções.}
+\label{tab:entre-jobs}
+\small
+\begin{tabular}{@{}llrr@{}}
+\toprule
+\textbf{Nó} & \textbf{Modo} & $N = 2048$ & $N = 4096$ \\
+\midrule
+\texttt{bartolomeu-dias}      & CPU    & 0,102 & 1,323 \\
+\texttt{vasco-da-gama}        & CPU    & 0,227 & 2,759 \\
+\texttt{pedro-alvares-cabral} & CPU    & 1,725 & 5,396 \\
+\texttt{pedro-alvares-cabral} & 1 GPU  & 0,025 & 0,111 \\
+\texttt{pedro-alvares-cabral} & 2 GPUs & 0,001 & 0,018 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A GPU é uma a duas ordens de grandeza mais repetível entre execuções que a CPU
+no mesmo nó: 0,001--0,111 ms contra 1,7--5,4 ms. Esse é um resultado esperado e
+útil: o kernel executa em um acelerador dedicado, enquanto o OpenBLAS compete
+pelas 64 CPUs do nó com os demais usuários.
+
+\subsection{Validação numérica}
+\label{sec:validacao}
+
+A \figref{fig:validacao} posiciona o erro medido contra a tolerância declarada,
+em escala logarítmica.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.88\textwidth]{fig7-validacao.png}
+\caption{Erro absoluto máximo contra a referência calculada na CPU, por
+configuração de GPU, em escala logarítmica. A linha tracejada marca a tolerância
+de aceitação adotada ($0{,}05$).}
+\label{fig:validacao}
+\end{figure}
+
+\begin{table}[tbp]
+\centering
+\caption{Resultado da validação numérica. O erro é o máximo observado entre os
+três jobs de cada configuração.}
+\label{tab:validacao}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+$N$ & \textbf{Erro (1 GPU)} & \textbf{Erro (2 GPUs)} & \textbf{Margem até 0,05} \\
+\midrule
+2048 & $9{,}16 \times 10^{-5}$ & $9{,}16 \times 10^{-5}$ & $\approx 546\times$ \\
+4096 & $2{,}14 \times 10^{-4}$ & $2{,}14 \times 10^{-4}$ & $\approx 234\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+O erro cresce com $N$ (mais termos no somatório, portanto mais arredondamento
+acumulado), mas permanece duas a três ordens de grandeza abaixo do limite. O
+valor idêntico entre uma e duas GPUs é esperado: o modo de duas GPUs divide
+linhas da matriz $A$, e cada linha é calculada pelo mesmo kernel sobre os mesmos
+dados, sem redução entre dispositivos. A validação confirma que a comparação de
+desempenho não está sendo feita sobre um resultado incorreto.

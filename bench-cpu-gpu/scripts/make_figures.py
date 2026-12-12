@@ -46,7 +46,8 @@ def load_results(reports: str) -> dict[tuple[str, int, str], dict[str, float]]:
     if not os.path.exists(path):
         raise SystemExit(f"erro: {path} não existe; rode scripts/summarize.py antes")
     campos = {"mean_s", "stddev_s", "gflops_mean", "gflops_stddev",
-              "e2e_mean_s", "e2e_stddev_s"}
+              "e2e_mean_s", "e2e_stddev_s", "cv_pct", "max_abs_error",
+              "between_job_stddev_s"}
     data: dict[tuple[str, int, str], dict[str, float]] = {}
     with open(path, encoding="utf-8") as fh:
         for row in csv.DictReader(fh):
@@ -295,6 +296,94 @@ def grafico_cpu_nos(data, sizes: list[int], nodes: list[str], out: str) -> None:
     plt.close(fig)
 
 
+def grafico_cv(data, sizes: list[int], nodes: list[str], out: str) -> None:
+    """Coeficiente de variação por configuração — onde a medição é mais ruidosa."""
+    rotulos, valores, cores, erros = [], [], [], []
+    for n in sizes:
+        for node in nodes:
+            r = data.get((node, n, "cpu"))
+            if r:
+                rotulos.append(f"CPU\n{node.split('-')[0]}\nN={n}")
+                valores.append(r["cv_pct"])
+                cores.append(COR["cpu"])
+        g1 = data.get((nodes[0], n, "gpu"))
+        if g1:
+            rotulos.append(f"1 GPU\nN={n}")
+            valores.append(g1["cv_pct"])
+            cores.append(COR["gpu1"])
+        g2 = data.get((nodes[0], n, "multi-gpu"))
+        if g2:
+            rotulos.append(f"2 GPUs\nN={n}")
+            valores.append(g2["cv_pct"])
+            cores.append(COR["gpu2"])
+
+    fig, ax = plt.subplots(figsize=(10, 5.4))
+    ax.bar(rotulos, valores, color=cores, width=0.66, edgecolor=TEXTO, linewidth=1.6)
+    for x, v in enumerate(valores):
+        ax.annotate(f"{v:.2f}%", (x, v), textcoords="offset points", xytext=(0, 6),
+                    ha="center", fontsize=10, fontweight="bold", color=TEXTO)
+    for limite, rot in ((1.0, "1%"), (5.0, "5%")):
+        ax.axhline(limite, color=GRADE, linestyle="--", linewidth=1.5)
+        ax.annotate(rot, (len(valores) - 0.4, limite), xytext=(0, 4),
+                    textcoords="offset points", fontsize=10, color=TEXTO)
+    ax.set_ylabel("Coeficiente de variação (%)")
+    ax.set_title("Variabilidade relativa por configuração", pad=12)
+    ax.set_ylim(0, max(valores) * 1.22)
+    ax.tick_params(axis="x", labelsize=9)
+    ax.grid(axis="y", color=GRADE, alpha=0.35, linewidth=0.9)
+    ax.set_axisbelow(True)
+    ax.legend(handles=[
+        Patch(facecolor=COR["cpu"], edgecolor=TEXTO, label="CPU OpenBLAS"),
+        Patch(facecolor=COR["gpu1"], edgecolor=TEXTO, label="1 GPU A2"),
+        Patch(facecolor=COR["gpu2"], edgecolor=TEXTO, label="2 GPUs A2"),
+    ], loc="upper left", title="Configuração")
+    fig.tight_layout()
+    fig.savefig(out)
+    plt.close(fig)
+
+
+def grafico_validacao(data, sizes: list[int], nodes: list[str], out: str,
+                     tolerancia: float = 0.05) -> None:
+    """Erro absoluto máximo contra a tolerância declarada, em escala log horizontal."""
+    rotulos, valores, cores = [], [], []
+    # De cima para baixo: do tamanho menor ao maior, GPU1 antes de GPU2.
+    for n in sizes:
+        for node in nodes:
+            for modo, cor, nome in (("gpu", COR["gpu1"], "1 GPU"),
+                                    ("multi-gpu", COR["gpu2"], "2 GPUs")):
+                r = data.get((node, n, modo))
+                if r and "max_abs_error" in r:
+                    rotulos.append(f"{nome} \u00b7 N = {n}")
+                    valores.append(r["max_abs_error"])
+                    cores.append(cor)
+
+    piso = min(valores) / 20
+    fig, ax = plt.subplots(figsize=(9, 4.6))
+    pos = range(len(valores))
+    ax.barh(list(pos), [v - piso for v in valores], left=piso, height=0.5,
+            color=cores, edgecolor=TEXTO, linewidth=1.8)
+    for y, v in zip(pos, valores):
+        ax.annotate(f"{v:.2e}", (v, y), textcoords="offset points", xytext=(8, 0),
+                    va="center", fontsize=11, fontweight="bold", color=TEXTO)
+
+    ax.axvline(tolerancia, color=TEXTO, linestyle="--", linewidth=2.2)
+    ax.annotate(f"tolerância = {tolerancia}", (tolerancia, len(valores) - 0.35),
+                xytext=(-8, 0), textcoords="offset points", ha="right",
+                fontsize=11, fontweight="bold", color=TEXTO)
+    ax.set_xscale("log")
+    ax.set_xlim(piso, tolerancia * 4)
+    ax.set_yticks(list(pos))
+    ax.set_yticklabels(rotulos)
+    ax.invert_yaxis()
+    ax.set_xlabel("Erro absoluto máximo vs. referência CPU (escala log)")
+    ax.set_title("Validação numérica: margem até o limite de aceitação", pad=12)
+    ax.grid(axis="x", which="both", color=GRADE, alpha=0.35, linewidth=0.9)
+    ax.set_axisbelow(True)
+    fig.tight_layout()
+    fig.savefig(out)
+    plt.close(fig)
+
+
 def main() -> int:
     reports = sys.argv[1] if len(sys.argv) > 1 else "reports"
     out_dir = sys.argv[2] if len(sys.argv) > 2 else "docs/images"
@@ -323,6 +412,9 @@ def main() -> int:
     if len(cpu_nodes) > 1:
         grafico_cpu_nos(data, sizes, cpu_nodes,
                         os.path.join(out_dir, "fig5-cpu-por-no.png"))
+    grafico_cv(data, sizes, nodes, os.path.join(out_dir, "fig6-variabilidade.png"))
+    grafico_validacao(data, sizes, nodes,
+                      os.path.join(out_dir, "fig7-validacao.png"))
 
     gerados = sorted(glob.glob(os.path.join(out_dir, "fig*.png")))
     for path in gerados:

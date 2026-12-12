@@ -41,6 +41,8 @@ Repositório: <https://github.com/wvianna/skills-agents>
 .github/skills/   # skills consumidas pelo GitHub Copilot (VS Code / GitHub)
 .agents/skills/   # skills consumidas por agentes que leem .agents/skills
 bench-cpu-gpu/    # projeto de demonstração: ambiente Spack + benchmark CPU vs GPU
+  docs/           # inventário, relatório ilustrado e figuras PNG
+  artigo/         # artigo científico em LaTeX + main.pdf compilado
 docs/             # memorial e relatórios das skills
 images/           # imagens usadas na documentação
 HANDOFF.md        # estado atual do repositório e pendências
@@ -206,6 +208,8 @@ reprodutível (`spack.yaml` + `spack.lock`) e benchmark GEMM FP32 (`C = A*B`) co
 - Relatório ilustrado com diagramas Mermaid e figuras PNG (barras de erro, legenda e
   alto contraste):
   [`bench-cpu-gpu/docs/BENCHMARK-REPORT.md`](bench-cpu-gpu/docs/BENCHMARK-REPORT.md).
+- Artigo científico em LaTeX, 17 páginas, com o PDF compilado versionado:
+  [`bench-cpu-gpu/artigo/main.pdf`](bench-cpu-gpu/artigo/main.pdf).
 
 ### Como reproduzir
 

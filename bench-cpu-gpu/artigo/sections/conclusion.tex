@@ -1,0 +1,51 @@
+\section{Conclusão}
+\label{sec:conclusao}
+
+Este trabalho quantificou, em um cluster acadêmico de três nós, o ganho de
+executar GEMM em FP32 na GPU em vez da CPU, tratando explicitamente o ambiente
+de software, o custo de comunicação e a variabilidade da medição.
+
+Quanto ao objetivo proposto, ele foi atingido com as seguintes conclusões:
+
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+  \item Para $N = 2048$, uma GPU A2 entrega $6{,}77 \pm 0{,}24$ vezes o
+        desempenho da CPU em tempo de kernel e $4{,}08 \pm 0{,}14$ vezes em
+        tempo \emph{end-to-end}; duas GPUs entregam
+        $13{,}54 \pm 0{,}47$ vezes.
+  \item Para $N = 4096$, os ganhos são $6{,}64 \pm 0{,}12$,
+        $5{,}01 \pm 0{,}09$ e $13{,}25 \pm 0{,}25$ vezes, respectivamente.
+  \item A diferença entre ganho de kernel e ganho \emph{end-to-end} é explicada
+        pela fração de tempo gasta em transferências (39,7\% em $N=2048$ e
+        24,5\% em $N=4096$), consistente com a intensidade aritmética $N/6$
+        frente ao limiar estimado de $\approx 346$ FLOP/byte do link.
+  \item O escalonamento de uma para duas GPUs é praticamente linear
+        ($1{,}99$--$2{,}00$ vezes), correspondendo a uma fração serial estimada
+        de cerca de 0,5\%.
+  \item O erro numérico máximo ($9{,}16 \times 10^{-5}$ e
+        $2{,}14 \times 10^{-4}$) mantém-se duas a três ordens de grandeza abaixo
+        da tolerância adotada.
+  \item A dispersão observada é atribuível à carga concorrente, não ao hardware:
+        a ordem de desempenho entre nós idênticos inverte com o tamanho do
+        problema, e a GPU é até duas ordens de grandeza mais repetível entre
+        execuções que a CPU do mesmo nó.
+\end{enumerate}
+
+A contribuição metodológica que sustenta esses números é o desenho amostral
+hierárquico (3 jobs $\times$ 15 repetições), a separação explícita entre tempo
+de kernel e \emph{end-to-end}, e a fixação do ambiente por manifesto mais
+\emph{lock}, com binário único para todas as configurações comparadas.
+
+\paragraph{Trabalhos futuros.} Quatro extensões são naturais e estão fora do
+escopo deste artigo: (i) repetir a campanha com alocação exclusiva dos nós, para
+separar definitivamente efeito de carga de efeito de plataforma; (ii) medir a
+mesma carga com \emph{pinned memory} e \emph{streams}, quantificando quanto da
+fração de transferência é recuperável; (iii) estender o estudo a FP64 e a
+formatos reduzidos, onde a razão entre pico de cálculo e largura de banda é
+diferente; e (iv) explorar escalonamento multi-nó com MPI, disponível no
+ambiente já instalado, mas não utilizado neste experimento.
+
+\paragraph{Disponibilidade.} O ambiente (\texttt{spack.yaml},
+\texttt{spack.lock}), o código do binário, os \emph{scripts} de submissão, os
+metadados de cada job e os resultados brutos acompanham este trabalho no
+diretório \texttt{bench-cpu-gpu/} do repositório, permitindo reconstruir cada
+número aqui reportado.

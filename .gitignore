@@ -28,10 +28,13 @@ agents.log
 *.lof
 *.log
 *.lot
+*.nav
 *.out
 *.run.xml
+*.snm
 *.synctex.gz
 *.toc
+*.vrb
 *.xdv
 
 # Python
@@ -80,6 +83,11 @@ bench-*/reports/
 slurm-*.out
 slurm-*.err
 
+# Artigo: o PDF final é entregável e fica versionado; auxiliares não.
+# (Os padrões *.aux, *.log, *.bbl acima cobrem o restante; o diretório de build
+# do LaTeX, quando usado, é ignorado por bench-*/build/.)
+!bench-*/artigo/main.pdf
+
 # Temporários
 *.tmp
 *.bak
@@ -88,3 +96,4 @@ slurm-*.err
 # Versionados por padrão (nenhum padrão acima os atinge):
 #   bench-*/spack.yaml, bench-*/spack.lock, bench-*/src/, bench-*/scripts/,
 #   bench-*/jobs/, bench-*/docs/, bench-*/README.md, bench-*/HANDOFF.md
+#   bench-*/artigo/{main.tex, sections/, figures/, references.bib, main.pdf}

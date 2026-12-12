@@ -1,0 +1,126 @@
+\documentclass[11pt,a4paper]{article}
+
+% ---------------------------------------------------------------------------
+% Codificação e tipografia
+%
+% NOTA DE AMBIENTE: a distribuição TeX Live local (2018) não possui os arquivos
+% TFM das fontes Latin Modern (lmodern) nem o dicionário de hifenização de
+% português (brazil.ldf / hyphen-portuguese). Por isso: (a) não se usa
+% \usepackage[T1]{fontenc} nem lmodern, mantendo-se as fontes Computer Modern
+% padrão em OT1; (b) não se carrega babel com opção de idioma. O texto continua
+% em português correto, sem hifenização automática. Em uma instalação completa
+% (texlive-lang-portuguese + lmodern), basta reintroduzir as duas linhas
+% comentadas abaixo para obter T1 e hifenização pt-BR.
+% ---------------------------------------------------------------------------
+\usepackage[utf8]{inputenc}
+% \usepackage[T1]{fontenc}
+% \usepackage[brazil]{babel}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{indentfirst}
+\emergencystretch=2.5em   % compensa a ausência de hifenização em português
+
+% ---------------------------------------------------------------------------
+% Matemática, tabelas, figuras
+% ---------------------------------------------------------------------------
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{bm}
+\usepackage{graphicx}
+% As figuras de dados são geradas por scripts/make_figures.py em ../docs/images e
+% são reaproveitadas aqui, evitando duas cópias divergentes no repositório.
+% figures/ guarda apenas os diagramas TikZ (pipeline.tex, arquitetura.tex).
+\graphicspath{{../docs/images/}{figures/}}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf,justification=raggedright,singlelinecheck=false]{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc,backgrounds}
+
+% ---------------------------------------------------------------------------
+% Hiperlinks (último pacote)
+% ---------------------------------------------------------------------------
+\usepackage[colorlinks=true,linkcolor=blue!45!black,citecolor=blue!45!black,
+            urlcolor=blue!45!black,pdftitle={Desempenho GEMM FP32 em CPU e GPU},
+            pdfauthor={William da Silva Vianna}]{hyperref}
+
+% Comandos de conveniência
+\newcommand{\glops}{\text{GFLOP/s}}
+\newcommand{\figref}[1]{Figura~\ref{#1}}
+\newcommand{\tabref}[1]{Tabela~\ref{#1}}
+\newcommand{\secref}[1]{Seção~\ref{#1}}
+\newcommand{\eqnref}[1]{Equação~\eqref{#1}}
+
+\title{\bfseries Desempenho de multiplicação de matrizes em precisão simples\\
+em CPU e GPU: um estudo estatístico em cluster acadêmico\\
+com ambiente reprodutível Spack e jobs Slurm}
+
+\author{William da Silva Vianna\thanks{%
+  \textbf{Afiliação:} [INSTITUIÇÃO A CONFIRMAR] ·
+  \textbf{Contato:} [E-MAIL A CONFIRMAR].
+  \textbf{Cluster:} Escola de Sagres.
+  \textbf{Código e dados:} \texttt{bench-cpu-gpu/} (este repositório).}}
+
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+\noindent
+A escolha entre executar uma carga científica na CPU ou na GPU depende, em
+ambientes acadêmicos compartilhados, de fatores que vão além do pico teórico do
+hardware: biblioteca de álgebra linear disponível, custo das transferências
+host--dispositivo, variabilidade introduzida pela carga concorrente e
+reprodutibilidade do ambiente de software. Este artigo quantifica esses fatores
+para a multiplicação de matrizes densas em precisão simples ($C = A \cdot B$,
+FP32) em um cluster acadêmico com três nós e duas GPUs NVIDIA A2. O experimento
+usa um único binário — OpenBLAS na CPU e cuBLAS na GPU — compilado dentro de um
+ambiente Spack declarado por \texttt{spack.yaml} e \texttt{spack.lock}, e
+executado por jobs Slurm em todos os nós disponíveis. O desenho amostral
+combina três jobs independentes com quinze repetições internas, totalizando 45
+amostras por configuração, o que permite separar ruído de medição de
+variabilidade entre execuções. Para $N = 2048$, uma GPU A2 entrega
+$6{,}77 \pm 0{,}24$ vezes o desempenho da CPU em tempo de kernel e
+$4{,}08 \pm 0{,}14$ vezes quando se incluem as transferências; duas GPUs
+entregam $13{,}54 \pm 0{,}47$ vezes. Para $N = 4096$, os ganhos são
+$6{,}64 \pm 0{,}12$, $5{,}01 \pm 0{,}09$ e $13{,}25 \pm 0{,}25$ vezes. A
+fração do tempo gasta em transferências cai de 39,7\% para 24,5\% quando o
+tamanho do problema dobra, explicando o aumento do ganho end-to-end. O
+escalonamento de uma para duas GPUs é praticamente linear ($1{,}99$--$2{,}00$
+vezes, eficiência de 99,6\%), correspondendo a uma fração serial de cerca de
+0,5\% pelo modelo de Amdahl. O erro numérico máximo observado
+($9{,}16\times10^{-5}$ e $2{,}14\times10^{-4}$) permanece duas a três ordens de
+grandeza abaixo da tolerância adotada. A variabilidade relativa é de 0,4\% a
+0,8\% nos nós menos carregados e chega a 3,5\% no caminho CPU do nó com GPU,
+indicando que a dispersão observada é dominada pela carga concorrente e não por
+diferenças de hardware. Todos os artefatos — manifesto, \emph{lock},
+metadados de execução e resultados brutos — acompanham o trabalho, de modo que
+cada número reportado pode ser reconstruído.
+
+\vspace{0.8em}
+\noindent\textbf{Palavras-chave:} computação de alto desempenho; GEMM;
+OpenBLAS; cuBLAS; Spack; Slurm; análise de desempenho; reprodutibilidade.
+\end{abstract}
+
+\input{sections/introduction}
+\input{sections/literature}
+\input{sections/methodology}
+\input{sections/results}
+\input{sections/discussion}
+\input{sections/conclusion}
+
+\section*{Agradecimentos}
+Ao suporte da infraestrutura do cluster Escola de Sagres pelo provimento dos
+nós de cálculo e do \emph{toolkit} CUDA institucional.
+[DEMAIS AGRADECIMENTOS OU FINANCIAMENTO A INSERIR, SE HOUVER.]
+
+\bibliographystyle{unsrt}
+\bibliography{references}
+
+\end{document}

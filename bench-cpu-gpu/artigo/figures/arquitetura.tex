@@ -1,0 +1,46 @@
+% Arquitetura do cluster e fluxo de submissão em TikZ.
+\begin{figure}[tbp]
+\centering
+\begin{tikzpicture}[
+  no/.style={draw=black!75, rounded corners=2pt, align=center,
+             font=\scriptsize, inner sep=4pt, minimum height=14mm},
+  login/.style={no, fill=gray!12, minimum width=56mm},
+  cpu/.style={no, fill=blue!7, minimum width=34mm},
+  gpu/.style={no, fill=red!7, minimum width=34mm},
+  seta/.style={-{Latex[length=2mm]}, draw=black!70, thick},
+  rot/.style={font=\tiny, text=black!70, fill=white, inner sep=1pt},
+  part/.style={draw=black!35, dashed, rounded corners=5pt, inner sep=5pt}
+]
+
+  \node[login] (login) at (0,3.2)
+    {\textbf{mgt1} --- nó de login\\[1pt]
+     \tiny Spack 0.23.1 · gcc 8.5.0 · concretização e build};
+
+  \node[cpu] (b1) at (-2.6,0)
+    {\textbf{bartolomeu-dias}\\[1pt]\tiny 64 CPU · 251 GiB};
+  \node[cpu] (b2) at (-2.6,-2.1)
+    {\textbf{vasco-da-gama}\\[1pt]\tiny 64 CPU · 251 GiB};
+  \node[gpu] (g1) at (2.6,-0.9)
+    {\textbf{pedro-alvares-cabral}\\[1pt]\tiny 64 CPU · 2 $\times$ A2};
+
+  \begin{scope}[on background layer]
+    \node[part, fit=(b1)(b2), label={[font=\tiny, text=black!60]above:partição \texttt{cpu}}] {};
+    \node[part, fit=(g1), label={[font=\tiny, text=black!60]above:partição \texttt{gpu}}] {};
+  \end{scope}
+
+  \draw[seta] (login.south) -- node[rot, pos=0.5]{\texttt{sbatch -w} + 8 CPU} (b1.north);
+  \draw[seta] (login.south) -- node[rot, pos=0.5]{\texttt{sbatch} + \texttt{-{}-gres=gpu:N}} (g1.north);
+
+  \node[no, fill=gray!8] (nfs) at (0,-4.1)
+    {\scriptsize \texttt{/home} e \texttt{/opt/software} (NFS4): binário,
+     \emph{lock} e resultados visíveis de qualquer nó};
+
+  \draw[seta, black!40] (nfs.west -| b2.south) -- (b2.south);
+  \draw[seta, black!40] (nfs.east -| g1.south) -- (g1.south);
+\end{tikzpicture}
+\caption{Topologia do cluster. Concretização e compilação ocorrem apenas no nó de
+login; a execução ocorre exclusivamente nos nós de cálculo. O sistema de
+arquivos compartilhado permite submeter a partir da raiz do projeto e ler o
+\texttt{spack.lock} diretamente nos jobs.}
+\label{fig:arquitetura}
+\end{figure}

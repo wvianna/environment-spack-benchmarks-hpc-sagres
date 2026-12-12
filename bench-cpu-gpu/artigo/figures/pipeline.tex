@@ -1,0 +1,46 @@
+% Pipeline experimental em TikZ (vetorial, reproduzível).
+\begin{figure}[tbp]
+\centering
+\begin{tikzpicture}[
+  fase/.style={draw=black!80, fill=blue!6, rounded corners=2pt,
+               align=center, font=\scriptsize\bfseries, inner sep=4pt,
+               minimum height=12mm, text width=30mm},
+  nota/.style={font=\tiny, align=center, text=black!75, text width=32mm},
+  seta/.style={-{Latex[length=2mm]}, draw=black!75, thick}
+]
+  % --- linha superior: preparação (somente leitura e declaração)
+  \node[fase] (inv)  at (0,0)      {1. Inventário\\\normalfont\scriptsize somente leitura};
+  \node[fase] (man)  at (3.75,0)   {2. Manifesto\\\normalfont\scriptsize\texttt{spack.yaml}};
+  \node[fase] (lock) at (7.5,0)    {3. Concretização\\\normalfont\scriptsize\texttt{spack.lock}};
+  \node[fase] (bld)  at (11.25,0)  {4. Build\\\normalfont\scriptsize binário único};
+
+  % --- linha inferior: execução e julgamento
+  \node[fase] (job) at (11.25,-3.4) {5. Jobs Slurm\\\normalfont\scriptsize 3 repetições};
+  \node[fase] (rep) at (7.5,-3.4)   {6. Medição\\\normalfont\scriptsize 15 repetições/job};
+  \node[fase] (agg) at (3.75,-3.4)  {7. Estatística\\\normalfont\scriptsize 45 amostras};
+  \node[fase] (val) at (0,-3.4)     {8. Validação\\\normalfont\scriptsize erro e metadados};
+
+  \draw[seta] (inv) -- (man);
+  \draw[seta] (man) -- (lock);
+  \draw[seta] (lock) -- (bld);
+  \draw[seta] (bld) -- (job);
+  \draw[seta] (job) -- (rep);
+  \draw[seta] (rep) -- (agg);
+  \draw[seta] (agg) -- (val);
+
+  % --- notas de rodapé de cada etapa
+  \node[nota, below=1.5mm of inv]  {SO, CPU, GPU e Slurm; nenhuma escrita};
+  \node[nota, below=1.5mm of man]  {specs e versões fixadas};
+  \node[nota, below=1.5mm of lock] {reuso de pacotes e externo CUDA};
+  \node[nota, below=1.5mm of bld]  {mesmo binário para CPU, 1 e 2 GPUs};
+  \node[nota, below=1.5mm of job]  {todos os nós da partição};
+  \node[nota, below=1.5mm of rep]  {aquecimento descartado};
+  \node[nota, below=1.5mm of agg]  {média, desvio padrão e CV};
+  \node[nota, below=1.5mm of val]  {referência CPU e erro máximo};
+\end{tikzpicture}
+\caption{Fluxo experimental em oito etapas. As etapas 1--4 preparam o ambiente e
+produzem um único binário; as etapas 5--8 executam, medem e julgam. Cada etapa
+gera um artefato versionado, exceto as execuções, cujos resultados brutos ficam
+em diretório próprio acompanhados de metadados de contexto.}
+\label{fig:pipeline}
+\end{figure}

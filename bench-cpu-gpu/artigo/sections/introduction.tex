@@ -1,0 +1,60 @@
+\section{Introdução}
+\label{sec:introducao}
+
+A multiplicação de matrizes densas em precisão simples, usualmente denotada GEMM
+(\emph{General Matrix Multiply}), é uma das operações mais executadas em
+computação científica. Ela aparece no núcleo de solvers de álgebra linear, em
+camadas de redes neurais, em processamento de sinais e em métodos numéricos de
+simulação. Por concentrar grande volume de operações aritméticas por elemento
+lido da memória, é também a operação clássica para comparar plataformas de
+hardware: uma implementação otimizada de GEMM expõe, quase sem disfarce, o que
+uma arquitetura consegue entregar em termos de vazão de ponto flutuante.
+
+Em clusters acadêmicos, a decisão prática raramente é ``usar ou não usar a GPU'',
+mas sim \emph{quanto} se ganha e \emph{em que condição}. Três fatores complicam
+essa resposta. Primeiro, o número amplamente citado de \emph{speedup} costuma se
+referir apenas ao \emph{kernel}, ignorando o custo de levar dados do host ao
+dispositivo e trazer o resultado de volta; quando esse custo é significativo, a
+expectativa criada não se realiza na prática \cite{hoefler2015benchmarking}.
+Segundo, nós de cálculo são compartilhados: outros usuários competem por CPU,
+memória e largura de banda, e a variabilidade resultante pode ser da mesma ordem
+que as diferenças que se pretende medir. Terceiro, o ambiente de software é
+parte do experimento: versões de compilador, de biblioteca BLAS e de
+\emph{toolkit} CUDA alteram o resultado, de modo que um número sem ambiente
+declarado não é reproduzível \cite{gamblin2015spack}.
+
+Este trabalho enfrenta os três problemas em conjunto, em um cluster acadêmico de
+pequeno porte. A pergunta experimental é: \emph{para GEMM em FP32, qual é o
+ganho real de uma ou duas GPUs sobre a CPU, e quão estável é esse ganho em um
+ambiente compartilhado?} Para respondê-la, adota-se um desenho que fixa o
+ambiente por manifesto declarativo, usa um único binário para todas as
+configurações comparadas, distribui a coleta em todos os nós disponíveis e
+trata a dispersão como resultado, não como incômodo. A figura a seguir resume o
+fluxo.
+
+\input{figures/pipeline}
+
+As contribuições são:
+
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+  \item um protocolo de medição que separa ruído intra-job (15 repetições) de
+        variabilidade entre execuções (3 jobs independentes), totalizando 45
+        amostras por configuração;
+  \item quantificação do ganho de GPU em duas métricas explicitamente distintas
+        --- tempo de kernel e tempo \emph{end-to-end} com transferências ---
+        para dois tamanhos de problema;
+  \item evidência de que, neste cluster, a dispersão observada é explicada pela
+        carga concorrente e não por heterogeneidade de hardware, com
+        escalonamento quase linear de uma para duas GPUs;
+  \item um conjunto completo de artefatos reprodutíveis (manifesto,
+        \emph{lock}, metadados de execução e resultados brutos), de modo que
+        qualquer número reportado possa ser reconstruído a partir do
+        repositório.
+\end{enumerate}
+
+O restante do artigo está organizado da seguinte forma. A
+\secref{sec:literatura} situa o trabalho na literatura. A
+\secref{sec:metodo} descreve infraestrutura, ambiente, carga de trabalho,
+desenho amostral e métricas. A \secref{sec:resultados} apresenta os resultados e
+a \secref{sec:discussao} os discute, com limitações e ameaças à validade. A
+\secref{sec:conclusao} conclui.
