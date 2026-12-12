@@ -146,6 +146,17 @@ As campanhas 1 e 2 não possuem amostras individuais (somente mediana). Para nã
 contaminar a nova estatística, os arquivos foram movidos para
 `reports/archive-campaign-1-2/`, preservando o histórico.
 
+## Figuras do relatório — 2026-12-12 15:00 -03
+
+```bash
+python3 scripts/make_figures.py reports docs/images
+```
+
+- Gera 5 PNG (200 dpi) em `docs/images/`, com barras de erro, legenda e paleta de
+  contraste ≥ 7:1 sobre branco.
+- Só lê `results.csv`/`comparisons.csv`; não recalcula nem reexecuta benchmark.
+- Verificado: nenhum pixel de tinta na borda das imagens (sem rótulo cortado).
+
 ## Pendências
 
 - Repetir em janela exclusiva para publicar desempenho como medição controlada

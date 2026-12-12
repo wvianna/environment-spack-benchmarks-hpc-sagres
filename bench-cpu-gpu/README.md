@@ -118,6 +118,24 @@ Gera três arquivos:
 O nó é lido do `metadata-*.txt`; amostras de jobs diferentes do mesmo caso são
 agrupadas (*pooled*), e a dispersão entre jobs é reportada separadamente.
 
+Gerar as figuras do relatório (PNG, 200 dpi, legenda e barras de erro):
+
+```bash
+python3 scripts/make_figures.py reports docs/images
+```
+
+| Arquivo | Conteúdo |
+|---|---|
+| `docs/images/fig1-gflops-n2048.png` | GFLOP/s por configuração, N=2048 |
+| `docs/images/fig2-gflops-n4096.png` | GFLOP/s por configuração, N=4096 |
+| `docs/images/fig3-speedup.png` | speedup kernel por N, com incerteza |
+| `docs/images/fig4-tempo-por-fase.png` | H2D / kernel / D2H nos dois tamanhos |
+| `docs/images/fig5-cpu-por-no.png` | CPU por nó, eixo em zero |
+
+O script só lê `results.csv` e `comparisons.csv` — não recalcula nem reexecuta nada.
+As figuras são versionadas, então `docs/BENCHMARK-REPORT.md` abre completo sem
+matplotlib instalado.
+
 ## Estrutura
 
 ```text
@@ -125,9 +143,10 @@ spack.yaml            intenção (specs, externo CUDA, target zen)
 spack.lock            concretização (reprodutibilidade)
 CMakeLists.txt        C++17 + CUDA, sm_86
 src/gemm_bench.cpp    benchmark CPU/1 GPU/2 GPUs
-scripts/              env-common, build, slurm-common, submit-all, summarize
+scripts/              env-common, build, slurm-common, submit-all, summarize, make_figures
 jobs/                 sbatch do comparativo
 docs/                 inventário, status, instalação, validação e relatório ilustrado
+docs/images/          figuras PNG do relatório (versionadas)
 reports/              resultados e metadados (não versionado)
 ```
 

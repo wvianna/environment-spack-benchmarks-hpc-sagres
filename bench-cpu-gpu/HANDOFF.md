@@ -121,6 +121,8 @@ Nenhum `spack install` foi executado.
 - `scripts/slurm-common.sh` — threads, build e metadados.
 - `scripts/submit-all.sh` — submissão em todos os nós (CPU por nó + GPU).
 - `scripts/summarize.py` — consolida CSVs por nó (lê nó do metadata).
+- `scripts/make_figures.py` — gera as figuras PNG do relatório a partir de `results.csv`.
+- `docs/images/fig*.png` — figuras versionadas (alto contraste, legenda, barras de erro).
 - `jobs/cpu-node.sbatch` — CPU em nó arbitrário da partição `cpu`.
 - `jobs/gpu-cpu.sbatch`, `jobs/gpu-one.sbatch`, `jobs/gpu-two.sbatch`.
 - `docs/CLUSTER-INVENTORY.md`, `docs/PROJECT-STATUS.md`,

@@ -203,7 +203,8 @@ reprodutível (`spack.yaml` + `spack.lock`) e benchmark GEMM FP32 (`C = A*B`) co
 - Dispersão entre nós no caminho CPU: 0,6–3,8% (maior no nó GPU, mais carregado).
 - End-to-end com 1 GPU: **4,08 ± 0,14×** e **5,01 ± 0,09×** (inclui H2D + kernel + D2H).
 - **Nós compartilhados:** números indicativos, não janela controlada.
-- Relatório ilustrado com diagramas Mermaid:
+- Relatório ilustrado com diagramas Mermaid e figuras PNG (barras de erro, legenda e
+  alto contraste):
   [`bench-cpu-gpu/docs/BENCHMARK-REPORT.md`](bench-cpu-gpu/docs/BENCHMARK-REPORT.md).
 
 ### Como reproduzir
