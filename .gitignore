@@ -39,6 +39,10 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+.ipynb_checkpoints/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
 # Node
 node_modules/
@@ -46,10 +50,41 @@ node_modules/
 
 # Spack / HPC (as skills geram builds locais)
 spack-build-*/
+spack-build-env.txt
+spack-build-out.txt
 .spack-env/
+.spack/
 *.spack.lock.bak
+
+# Build nativo (CMake, Ninja, CUDA)
+build/
+build-*/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+.ninja_deps
+.ninja_log
+*.o
+*.obj
+*.mod
+*.a
+*.so
+*.so.*
+*.dylib
+
+# Benchmarks e execuções HPC
+bench-*/build/
+bench-*/reports/
+slurm-*.out
+slurm-*.err
 
 # Temporários
 *.tmp
 *.bak
 *.orig
+
+# Versionados por padrão (nenhum padrão acima os atinge):
+#   bench-*/spack.yaml, bench-*/spack.lock, bench-*/src/, bench-*/scripts/,
+#   bench-*/jobs/, bench-*/docs/, bench-*/README.md, bench-*/HANDOFF.md

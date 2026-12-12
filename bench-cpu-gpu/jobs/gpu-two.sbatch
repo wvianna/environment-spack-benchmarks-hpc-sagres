@@ -20,6 +20,6 @@ N_LIST="${N_LIST:-2048 4096}"
 for N in $N_LIST; do
   echo "### mode=multi-gpu node=${HOST_SHORT} n=${N}"
   srun --ntasks=1 --cpu-bind=cores ./build/gemm_bench \
-    --mode multi-gpu --n "$N" --reps "${REPS:-7}" \
+    --mode multi-gpu --n "$N" --reps "${REPS:-15}" \
     | tee -a "reports/gpu2-${HOST_SHORT}-${SLURM_JOB_ID}.csv"
 done

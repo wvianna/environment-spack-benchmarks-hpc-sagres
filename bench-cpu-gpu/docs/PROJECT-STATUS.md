@@ -73,8 +73,19 @@ Ordem aplicada:
 | F3 descoberta de pacotes | CONCLUÍDO (reuso) |
 | F4 plano / A1–A2 | APROVADO pelo usuário |
 | F5 ambiente e build | CONCLUÍDO (binário `build/gemm_bench`, A3 aprovado) |
-| F6 validação | CONCLUÍDO (8 jobs, exit 0, 3 nós; janela controlada pendente) |
-| F7 handoff | CONCLUÍDO (`HANDOFF.md` com 22 itens) |
+| F6 validação | CONCLUÍDO (23 jobs, exit 0, 3 nós, estatística com DP; janela controlada pendente) |
+| F7 handoff | CONCLUÍDO (`HANDOFF.md` com 22 itens + `docs/BENCHMARK-REPORT.md`) |
+
+## 7. Estatística (campanha 3)
+
+- `REPS=15` (amostras dentro de cada job) × `REPEATS=3` (jobs independentes) = **45
+  amostras por caso**.
+- `src/gemm_bench.cpp` emite mediana, média, desvio padrão amostral (n−1), mínimo,
+  máximo, CV, GFLOP/s média ± dp e as amostras brutas.
+- `scripts/summarize.py` agrega amostras (*pooled*), calcula dp entre jobs, gera
+  `results.csv`, `comparisons.csv` e `summary.md`, e propaga incerteza nos speedups.
+- As campanhas 1 e 2 (sem amostras) foram arquivadas em
+  `reports/archive-campaign-1-2/` para não contaminar a estatística.
 
 ## 7. Mudança de escopo (Gate A5) — 2026-12-12 14:35
 

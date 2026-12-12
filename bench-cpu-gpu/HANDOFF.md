@@ -125,8 +125,10 @@ Nenhum `spack install` foi executado.
 - `jobs/gpu-cpu.sbatch`, `jobs/gpu-one.sbatch`, `jobs/gpu-two.sbatch`.
 - `docs/CLUSTER-INVENTORY.md`, `docs/PROJECT-STATUS.md`,
   `docs/INSTALLATION-LOG.md`, `docs/VALIDATION-REPORT.md`.
+- `docs/BENCHMARK-REPORT.md` — relatório ilustrado com diagramas Mermaid.
 - `README.md`, `.gitignore`, `HANDOFF.md`.
-- `reports/` — CSVs, metadados e logs (não versionado).
+- `reports/` — CSVs com amostras, metadados e logs (não versionado);
+  `reports/archive-campaign-1-2/` preserva as campanhas sem amostras.
 
 ## 13. Arquivos modificados
 
@@ -167,6 +169,9 @@ python3 scripts/summarize.py reports
 | A4 | 2026-12-12 14:32 | submeter 3 jobs em `pedro-alvares-cabral` | APROVADO |
 | A5 | 2026-12-12 14:35 | permitir outros nós; sem reinstalar | APROVADO |
 | A4 | 2026-12-12 14:37 | submeter 5 jobs nos 3 nós + GPUs | APROVADO |
+| A5 | 2026-12-12 15:05 | instrumentar amostras e desvio padrão (código) | APROVADO |
+| A3 | 2026-12-12 15:11 | recompilar binário instrumentado | APROVADO |
+| A4 | 2026-12-12 15:13 | submeter 15 jobs (REPS=15, REPEATS=3) | APROVADO |
 
 ## 16. Testes realizados
 
@@ -180,27 +185,36 @@ python3 scripts/summarize.py reports
 | T-006 | 1 GPU | job 27351 | 14:37 | APROVADO |
 | T-007 | 2 GPUs | job 27352 | 14:37 | APROVADO |
 | T-008 | janela controlada | — | — | INCONCLUSIVO |
+| T-009 | instrumentação estatística | build + inspeção de CSV | 15:12 | APROVADO |
+| T-010 | campanha 3 (15 jobs) | jobs 27353–27367 | 15:13 | APROVADO |
+| T-011 | consolidação estatística | `summarize.py` | 15:16 | APROVADO |
 
-> Campanha 1 (jobs 27345–27347, só nó GPU) também concluiu com exit 0 e foi
-> substituída na consolidação pela campanha 2.
+> Campanha 1 (jobs 27345–27347) e campanha 2 (27348–27352) concluíram com exit 0;
+> as evidências foram arquivadas em `reports/archive-campaign-1-2/` porque não tinham
+> amostras individuais.
 
-## 17. Resultados
+## 17. Resultados (campanha 3: 45 amostras por caso)
 
-| Nó | Configuração | N | Tempo (ms) | GFLOP/s | Speedup |
-|---|---|---:|---:|---:|---:|
-| `bartolomeu-dias` | CPU | 2048 | 39,12 | 439,17 | — |
-| `bartolomeu-dias` | CPU | 4096 | 312,12 | 440,34 | — |
-| `vasco-da-gama` | CPU | 2048 | 40,64 | 422,78 | — |
-| `vasco-da-gama` | CPU | 4096 | 318,50 | 431,51 | — |
-| `pedro-alvares-cabral` | CPU | 2048 | 40,39 | 425,30 | 1,00× |
-| `pedro-alvares-cabral` | 1 GPU kernel | 2048 | 5,99 | 2.868,04 | 6,74× |
-| `pedro-alvares-cabral` | 2 GPUs kernel | 2048 | 3,01 | 5.699,80 | 13,40× |
-| `pedro-alvares-cabral` | CPU | 4096 | 314,27 | 437,33 | 1,00× |
-| `pedro-alvares-cabral` | 1 GPU kernel | 4096 | 47,66 | 2.883,79 | 6,59× |
-| `pedro-alvares-cabral` | 2 GPUs kernel | 4096 | 24,04 | 5.718,10 | 13,08× |
+| Nó | Configuração | N | Média (ms) | DP (ms) | GFLOP/s | Speedup |
+|---|---|---:|---:|---:|---:|---:|
+| `bartolomeu-dias` | CPU | 2048 | 39,353 | 0,262 | 436,6 ± 2,9 | — |
+| `bartolomeu-dias` | CPU | 4096 | 327,849 | 1,318 | 419,2 ± 1,7 | — |
+| `vasco-da-gama` | CPU | 2048 | 40,484 | 0,228 | 424,4 ± 2,4 | — |
+| `vasco-da-gama` | CPU | 4096 | 315,491 | 2,452 | 435,7 ± 3,4 | — |
+| `pedro-alvares-cabral` | CPU | 2048 | 40,775 | 1,430 | 421,8 ± 14,7 | 1,00× |
+| `pedro-alvares-cabral` | 1 GPU kernel | 2048 | 6,026 | 0,039 | 2.851,3 ± 18,5 | 6,77 ± 0,24× |
+| `pedro-alvares-cabral` | 1 GPU e2e | 2048 | 9,994 | 0,042 | — | 4,08 ± 0,14× |
+| `pedro-alvares-cabral` | 2 GPUs kernel | 2048 | 3,013 | 0,004 | 5.702,8 ± 7,1 | 13,54 ± 0,47× |
+| `pedro-alvares-cabral` | CPU | 4096 | 317,612 | 5,726 | 432,9 ± 7,7 | 1,00× |
+| `pedro-alvares-cabral` | 1 GPU kernel | 4096 | 47,807 | 0,161 | 2.874,9 ± 9,7 | 6,64 ± 0,12× |
+| `pedro-alvares-cabral` | 1 GPU e2e | 4096 | 63,345 | 0,158 | — | 5,01 ± 0,09× |
+| `pedro-alvares-cabral` | 2 GPUs kernel | 4096 | 23,977 | 0,158 | 5.732,4 ± 38,3 | 13,25 ± 0,25× |
 
-- Dispersão entre nós (CPU): 3,7% em N=2048 e 2,0% em N=4096.
-- Detalhes, end-to-end e limitações: `docs/VALIDATION-REPORT.md` e `reports/summary.md`.
+- 2 GPUs sobre 1 GPU: 2,00 ± 0,01× (N=2048) e 1,99 ± 0,01× (N=4096).
+- CV: 0,40–0,78% nos nós CPU menos carregados; 3,51% no CPU do nó GPU;
+  0,12–0,66% na GPU.
+- Relatório ilustrado com Mermaid: `docs/BENCHMARK-REPORT.md`.
+- Evidências: `reports/results.csv`, `reports/comparisons.csv`, `reports/summary.md`.
 
 ## 18. Problemas encontrados
 
@@ -211,6 +225,7 @@ python3 scripts/summarize.py reports
 | P-003 | job de 2 GPUs em `PD` por instantes | `(Resources)` | 1 GPU ocupada pelo job de 1 GPU | resolvido (iniciou depois) |
 | P-004 | nós compartilhados | carga alheia em 3 nós | outros usuários | registrado como limitação |
 | P-005 | `vasco-da-gama` com 10 CPUs livres | risco de fila | 54/64 alocadas | job de 8 CPUs iniciou normalmente |
+| P-006 | CSVs antigos sem amostras contaminariam a estatística | desvio padrão nulo | campanhas 1–2 só tinham mediana | arquivados em `reports/archive-campaign-1-2/` |
 
 ## 19. Soluções adotadas
 
@@ -242,10 +257,13 @@ python3 scripts/summarize.py reports
 
 ## 22. Próximas ações recomendadas
 
-1. Solicitar `--exclusive` nos três nós e repetir a campanha para janela controlada.
+1. Solicitar `--exclusive` nos três nós e repetir `REPS=15 REPEATS=3 ./scripts/submit-all.sh`.
 2. Opcional: adicionar benchmark multi-nó MPI com `openmpi@5.0.3` (Gate A5/A3).
 3. Se o objetivo for publicação, avaliar pinned memory/streams via Gate A5.
 4. Fazer commit apenas quando solicitado.
+
+O binário já emite `stddev_s`, `cv_pct`, `min_s`, `max_s` e `samples_s`; qualquer
+reexecução gera estatística completa sem nova mudança de código.
 
 ## Desvios
 

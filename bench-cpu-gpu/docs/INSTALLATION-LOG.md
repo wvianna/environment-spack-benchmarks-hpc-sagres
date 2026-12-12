@@ -121,6 +121,31 @@ N_LIST="2048 4096" REPS=7 ./scripts/submit-all.sh
   `pedro-alvares-cabral` 12/64 (alocados/total).
 - Erro absoluto máximo: `9,16e-05` (N=2048) e `2,14e-04` (N=4096).
 
+## Aprovação A5 (2) — 2026-12-12 15:05 -03 (cálculo de desvio padrão)
+
+- **Solicitado pelo usuário:** obter desvio padrão, ajustando o que for necessário, e
+  refazer planejamento e testes.
+- **Motivo:** o binário reportava apenas a mediana; sem as amostras individuais não é
+  possível calcular dispersão nem incerteza dos speedups.
+- **Mudanças aprovadas:**
+  - `src/gemm_bench.cpp`: passa a emitir todas as amostras e estatísticas descritivas
+    (média, desvio padrão amostral n-1, mínimo, máximo, CV, GFLOP/s média ± dp).
+  - `scripts/summarize.py`: agrega amostras de vários jobs por (nó, N, modo) e propaga
+    incerteza nos speedups.
+  - `scripts/submit-all.sh`: novo `REPEATS` (jobs independentes por configuração) e
+    `REPS` padrão 15.
+  - `jobs/*.sbatch`: `REPS` padrão 15.
+- **Impacto:** requer recompilar (A3) e reexecutar (A4). `spack.yaml`/`spack.lock`
+  **inalterados**; nenhuma instalação de pacote.
+- **Custo:** 15 jobs curtos (5 configurações × 3 repetições), ≤ 30 s cada.
+- **Decisão do usuário:** **APROVADO** por solicitação explícita.
+
+### Arquivamento das evidências antigas
+
+As campanhas 1 e 2 não possuem amostras individuais (somente mediana). Para não
+contaminar a nova estatística, os arquivos foram movidos para
+`reports/archive-campaign-1-2/`, preservando o histórico.
+
 ## Pendências
 
 - Repetir em janela exclusiva para publicar desempenho como medição controlada

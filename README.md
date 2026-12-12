@@ -1,11 +1,37 @@
 # environment-spack-benchmarks-hpc-sagres
 
+Coleção de **skills para agentes de IA** aplicadas a um **benchmark HPC real** no cluster
+Escola de Sagres. O repositório reúne o conhecimento operacional (skills em `SKILL.md`,
+com regras, referências, templates e scripts) e um projeto completo que o coloca em
+prática: um ambiente Spack reprodutível e a comparação de desempenho entre CPU e GPU em
+multiplicação de matrizes densas FP32.
 
+O objetivo é duplo:
 
+1. **Empacotar conhecimento** — skills que ensinam um agente a planejar, construir,
+   validar e documentar ambientes Spack e jobs Slurm sem improvisar, com gates de
+   aprovação e evidências verificáveis.
+2. **Provar que funciona** — `bench-cpu-gpu/` executa o ciclo completo no cluster:
+   inventário somente leitura, `spack.yaml` + `spack.lock`, binário único, jobs Slurm em
+   três nós, metadados de execução, relatório de validação e handoff.
+
+| Item | O que é |
+|---|---|
+| **Skills** | Instruções para agentes (Copilot, Claude Code) em `.github/skills/` e `.agents/skills/` |
+| **Ambiente Spack** | `bench-cpu-gpu/spack.yaml` + `spack.lock` com `cmake`, `ninja`, `openblas` e CUDA externo |
+| **Benchmark** | GEMM FP32 (`C = A*B`) com OpenBLAS na CPU e cuBLAS em 1 ou 2 GPUs NVIDIA A2 |
+| **Resultados** | Speedups de **6,8×** (1 GPU) e **13,5×** (2 GPUs) sobre a CPU do mesmo nó |
+| **Documentação** | Inventário do cluster, plano, log de instalação, relatório de validação e handoff |
+
+> Os números são **indicativos**: os nós estavam compartilhados durante a medição. A
+> metodologia, os metadados e as limitações estão em
+> [`bench-cpu-gpu/docs/VALIDATION-REPORT.md`](bench-cpu-gpu/docs/VALIDATION-REPORT.md).
 
 ## skills-agents
 
-Coleção de **skills para agentes de IA** (GitHub Copilot, Claude Code e compatíveis com o formato `SKILL.md`). Cada skill empacota instruções, regras, templates e scripts para que o agente execute uma tarefa especializada com consistência.
+Cada skill é uma pasta com `SKILL.md` (frontmatter YAML com `name` e `description`) e,
+quando necessário, subpastas `references/`, `rules/`, `templates/`, `workflows/`,
+`scripts/` e `profiles/`, carregadas sob demanda — o agente lê só o que precisa.
 
 Repositório: <https://github.com/wvianna/skills-agents>
 
@@ -14,9 +40,11 @@ Repositório: <https://github.com/wvianna/skills-agents>
 ```
 .github/skills/   # skills consumidas pelo GitHub Copilot (VS Code / GitHub)
 .agents/skills/   # skills consumidas por agentes que leem .agents/skills
+bench-cpu-gpu/    # projeto de demonstração: ambiente Spack + benchmark CPU vs GPU
+docs/             # memorial e relatórios das skills
+images/           # imagens usadas na documentação
+HANDOFF.md        # estado atual do repositório e pendências
 ```
-
-Cada skill é uma pasta com `SKILL.md` (frontmatter YAML com `name` e `description`) e, quando necessário, subpastas `references/`, `rules/`, `templates/`, `workflows/`, `scripts/` e `profiles/` carregadas sob demanda.
 
 ### Por que duas pastas?
 
@@ -147,6 +175,60 @@ O Spack resolve o "o quê roda" (bibliotecas, compilador, versões); o Slurm res
 "onde e como roda" (partição, recursos, tempo, paralelismo). O `spack.lock` é o contrato
 entre os dois: o job carrega o ambiente fixado, não reconcilia dependências no nó de
 cálculo.
+
+## Projeto de demonstração: `bench-cpu-gpu/`
+
+Aplicação real das duas skills de HPC no cluster Escola de Sagres: ambiente Spack
+reprodutível (`spack.yaml` + `spack.lock`) e benchmark GEMM FP32 (`C = A*B`) comparando
+**CPU com OpenBLAS** e **GPU com cuBLAS**. Um único binário executa CPU, 1 GPU e 2 GPUs.
+
+### Resultados (2026-12-12, três nós, todos compartilhados)
+
+| Nó | Configuração | N | Média (ms) | GFLOP/s | Speedup |
+|---|---|---:|---:|---:|---:|
+| `bartolomeu-dias` | CPU, 8 threads | 2048 | 39,353 ± 0,262 | 436,6 ± 2,9 | — |
+| `vasco-da-gama` | CPU, 8 threads | 2048 | 40,484 ± 0,228 | 424,4 ± 2,4 | — |
+| `pedro-alvares-cabral` | CPU, 8 threads | 2048 | 40,775 ± 1,430 | 421,8 ± 14,7 | 1,00× |
+| `pedro-alvares-cabral` | 1 × A2 (kernel) | 2048 | 6,026 ± 0,039 | 2.851,3 ± 18,5 | **6,77 ± 0,24×** |
+| `pedro-alvares-cabral` | 2 × A2 (kernel) | 2048 | 3,013 ± 0,004 | 5.702,8 ± 7,1 | **13,54 ± 0,47×** |
+| `bartolomeu-dias` | CPU, 8 threads | 4096 | 327,849 ± 1,318 | 419,2 ± 1,7 | — |
+| `vasco-da-gama` | CPU, 8 threads | 4096 | 315,491 ± 2,452 | 435,7 ± 3,4 | — |
+| `pedro-alvares-cabral` | CPU, 8 threads | 4096 | 317,612 ± 5,726 | 432,9 ± 7,7 | 1,00× |
+| `pedro-alvares-cabral` | 1 × A2 (kernel) | 4096 | 47,807 ± 0,161 | 2.874,9 ± 9,7 | **6,64 ± 0,12×** |
+| `pedro-alvares-cabral` | 2 × A2 (kernel) | 4096 | 23,977 ± 0,158 | 5.732,4 ± 38,3 | **13,25 ± 0,25×** |
+
+- Campanha 3: 3 jobs × 15 repetições por caso (**45 amostras**); média ± desvio
+  padrão amostral (n−1).
+- Erro absoluto máximo GPU × CPU: `9,16e-05` (N=2048) e `2,14e-04` (N=4096).
+- Dispersão entre nós no caminho CPU: 0,6–3,8% (maior no nó GPU, mais carregado).
+- End-to-end com 1 GPU: **4,08 ± 0,14×** e **5,01 ± 0,09×** (inclui H2D + kernel + D2H).
+- **Nós compartilhados:** números indicativos, não janela controlada.
+- Relatório ilustrado com diagramas Mermaid:
+  [`bench-cpu-gpu/docs/BENCHMARK-REPORT.md`](bench-cpu-gpu/docs/BENCHMARK-REPORT.md).
+
+### Como reproduzir
+
+```bash
+cd bench-cpu-gpu
+spack -e . find                 # 3 specs reutilizadas + 1 externo (CUDA)
+./scripts/build.sh              # gera build/gemm_bench
+N_LIST="2048 4096" REPS=15 REPEATS=3 ./scripts/submit-all.sh
+python3 scripts/summarize.py reports
+```
+
+`submit-all.sh` descobre os nós da partição `cpu` via `sinfo` e submete um job de CPU em
+cada nó, mais os jobs de GPU. Aceita `NODES="..."` para restringir e `SKIP_GPU=1` para
+rodar apenas CPU. Detalhes, evidências e limitações:
+[`bench-cpu-gpu/docs/VALIDATION-REPORT.md`](bench-cpu-gpu/docs/VALIDATION-REPORT.md) e
+[`bench-cpu-gpu/HANDOFF.md`](bench-cpu-gpu/HANDOFF.md).
+
+### O que é versionado nesse projeto
+
+| Versionado | Ignorado |
+|---|---|
+| `spack.yaml`, `spack.lock` | `build/` (binários e objetos) |
+| `src/`, `scripts/`, `jobs/` | `reports/` (CSVs, logs e metadados) |
+| `docs/`, `README.md`, `HANDOFF.md` | `.spack-env/` (view gerada) |
 
 ## Como usar
 

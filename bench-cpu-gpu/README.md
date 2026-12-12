@@ -7,29 +7,32 @@ Escola de Sagres. Um único binário executa as três configurações: CPU, 1 GP
 
 ## Resultado (2026-12-12, três nós, todos compartilhados)
 
-| Nó | Configuração | N | Tempo (ms) | GFLOP/s | Speedup vs CPU do nó |
+Campanha 3: 15 jobs (5 configurações × 3 repetições), 15 medições por job,
+45 amostras por caso. Média ± desvio padrão amostral (n−1).
+
+| Nó | Configuração | N | Tempo médio (ms) | GFLOP/s | Speedup vs CPU do nó |
 |---|---|---:|---:|---:|---:|
-| `bartolomeu-dias` | CPU OpenBLAS, 8 threads | 2048 | 39,12 | 439,17 | 1,00× |
-| `bartolomeu-dias` | CPU OpenBLAS, 8 threads | 4096 | 312,12 | 440,34 | 1,00× |
-| `vasco-da-gama` | CPU OpenBLAS, 8 threads | 2048 | 40,64 | 422,78 | 1,00× |
-| `vasco-da-gama` | CPU OpenBLAS, 8 threads | 4096 | 318,50 | 431,51 | 1,00× |
-| `pedro-alvares-cabral` | CPU OpenBLAS, 8 threads | 2048 | 40,39 | 425,30 | 1,00× |
-| `pedro-alvares-cabral` | 1 × A2, kernel | 2048 | 5,99 | 2.868,04 | **6,74×** |
-| `pedro-alvares-cabral` | 1 × A2, end-to-end | 2048 | 9,95 | — | 4,06× |
-| `pedro-alvares-cabral` | 2 × A2, kernel | 2048 | 3,01 | 5.699,80 | **13,40×** |
-| `pedro-alvares-cabral` | CPU OpenBLAS, 8 threads | 4096 | 314,27 | 437,33 | 1,00× |
-| `pedro-alvares-cabral` | 1 × A2, kernel | 4096 | 47,66 | 2.883,79 | **6,59×** |
-| `pedro-alvares-cabral` | 1 × A2, end-to-end | 4096 | 63,23 | — | 4,97× |
-| `pedro-alvares-cabral` | 2 × A2, kernel | 4096 | 24,04 | 5.718,10 | **13,08×** |
+| `bartolomeu-dias` | CPU OpenBLAS, 8 threads | 2048 | 39,353 ± 0,262 | 436,6 ± 2,9 | — |
+| `vasco-da-gama` | CPU OpenBLAS, 8 threads | 2048 | 40,484 ± 0,228 | 424,4 ± 2,4 | — |
+| `pedro-alvares-cabral` | CPU OpenBLAS, 8 threads | 2048 | 40,775 ± 1,430 | 421,8 ± 14,7 | 1,00× |
+| `pedro-alvares-cabral` | 1 × A2, kernel | 2048 | 6,026 ± 0,039 | 2.851,3 ± 18,5 | **6,77 ± 0,24×** |
+| `pedro-alvares-cabral` | 1 × A2, end-to-end | 2048 | 9,994 ± 0,042 | — | 4,08 ± 0,14× |
+| `pedro-alvares-cabral` | 2 × A2, kernel | 2048 | 3,013 ± 0,004 | 5.702,8 ± 7,1 | **13,54 ± 0,47×** |
+| `bartolomeu-dias` | CPU OpenBLAS, 8 threads | 4096 | 327,849 ± 1,318 | 419,2 ± 1,7 | — |
+| `vasco-da-gama` | CPU OpenBLAS, 8 threads | 4096 | 315,491 ± 2,452 | 435,7 ± 3,4 | — |
+| `pedro-alvares-cabral` | CPU OpenBLAS, 8 threads | 4096 | 317,612 ± 5,726 | 432,9 ± 7,7 | 1,00× |
+| `pedro-alvares-cabral` | 1 × A2, kernel | 4096 | 47,807 ± 0,161 | 2.874,9 ± 9,7 | **6,64 ± 0,12×** |
+| `pedro-alvares-cabral` | 1 × A2, end-to-end | 4096 | 63,345 ± 0,158 | — | 5,01 ± 0,09× |
+| `pedro-alvares-cabral` | 2 × A2, kernel | 4096 | 23,977 ± 0,158 | 5.732,4 ± 38,3 | **13,25 ± 0,25×** |
 
-Diferença entre nós no caminho CPU: **3,7%** (N=2048) e **2,0%** (N=4096).
-
-- Mediana de 7 repetições após 1 warm-up; 8 threads OpenMP/OpenBLAS.
+- Coeficiente de variação: 0,40–0,78% nos nós CPU menos carregados, **3,51%** no
+  caminho CPU do nó GPU (o mais disputado), e apenas 0,12–0,66% na GPU.
 - Erro absoluto máximo GPU × CPU: `9,16e-05` (N=2048) e `2,14e-04` (N=4096).
 - **Nós compartilhados:** números indicativos, não janela controlada. End-to-end
   inclui H2D + kernel + D2H; não confundir com o tempo de kernel.
-- 2 GPUs no mesmo nó: eficiência de **1,99×** sobre 1 GPU (divisão por linhas),
-  não é speedup multi-nó.
+- 2 GPUs no mesmo nó: **2,00 ± 0,01×** e **1,99 ± 0,01×** sobre 1 GPU, não é
+  speedup multi-nó.
+- Relatório completo com diagramas: [`docs/BENCHMARK-REPORT.md`](docs/BENCHMARK-REPORT.md).
 
 ## Requisitos
 
@@ -68,8 +71,12 @@ O script ativa o ambiente, localiza `cblas.h`, aponta `CMAKE_CUDA_COMPILER` para
 Benchmark não roda no nó de login. Submeta a partir da raiz do projeto:
 
 ```bash
-N_LIST="2048 4096" REPS=7 ./scripts/submit-all.sh
+N_LIST="2048 4096" REPS=15 REPEATS=3 ./scripts/submit-all.sh
 ```
+
+`REPS` é o número de repetições medidas **dentro** de cada job (amostras para o
+desvio padrão); `REPEATS` é o número de jobs **independentes** por configuração
+(variabilidade entre execuções). O padrão é 15 e 3, respectivamente.
 
 O script descobre os nós da partição `cpu` via `sinfo` e submete um job de CPU em
 **cada** nó, mais três jobs na partição `gpu` (CPU, 1 GPU e 2 GPUs). Para restringir
@@ -89,7 +96,8 @@ SKIP_GPU=1 ./scripts/submit-all.sh          # apenas CPU
 
 Jobs `*gpu*` não fixam nó: o Slurm escolhe dentro da partição `gpu`. Cada job grava:
 
-- `reports/<modo>-<no>-<jobid>.csv` — uma linha por N;
+- `reports/<modo>-<no>-<jobid>.csv` — uma linha por N, com mediana, média, desvio
+  padrão, CV, mínimo, máximo e as amostras individuais;
 - `reports/metadata-<modo>-<jobid>.txt` — nó, job, partição, threads, versões,
   driver, UUIDs das GPUs.
 
@@ -99,9 +107,16 @@ Consolidar:
 python3 scripts/summarize.py reports
 ```
 
-Gera `reports/results.csv` e `reports/summary.md` com uma linha por **nó** e N, e uma
-seção de comparação CPU entre nós. O nó é lido do `metadata-*.txt`, então resultados de
-nós diferentes não se misturam; em caso de repetição, vale o job mais recente.
+Gera três arquivos:
+
+| Arquivo | Conteúdo |
+|---|---|
+| `reports/results.csv` | uma linha por (nó, N, modo): jobs, n, mediana, média, dp, CV, mín, máx, GFLOP/s, dp entre jobs, amostras |
+| `reports/comparisons.csv` | speedups com desvio padrão propagado e speedup end-to-end |
+| `reports/summary.md` | as tabelas em Markdown |
+
+O nó é lido do `metadata-*.txt`; amostras de jobs diferentes do mesmo caso são
+agrupadas (*pooled*), e a dispersão entre jobs é reportada separadamente.
 
 ## Estrutura
 
@@ -112,7 +127,7 @@ CMakeLists.txt        C++17 + CUDA, sm_86
 src/gemm_bench.cpp    benchmark CPU/1 GPU/2 GPUs
 scripts/              env-common, build, slurm-common, submit-all, summarize
 jobs/                 sbatch do comparativo
-docs/                 inventário, status, instalação, validação
+docs/                 inventário, status, instalação, validação e relatório ilustrado
 reports/              resultados e metadados (não versionado)
 ```
 
@@ -137,5 +152,9 @@ o `target`.
 - Multi-nó MPI não executado (exige novo alvo de compilação).
 - O metadado registra `gres=none` (limitação do Slurm local); o GRES real está em
   `scontrol show job`.
+- As 45 amostras por caso vêm de uma única janela de medição; não capturam variação
+  entre dias nem mudança de vizinhança no nó.
 
-Relatório completo: [`docs/VALIDATION-REPORT.md`](docs/VALIDATION-REPORT.md).
+Relatório ilustrado com diagramas Mermaid:
+[`docs/BENCHMARK-REPORT.md`](docs/BENCHMARK-REPORT.md). Evidências e classificação de
+testes: [`docs/VALIDATION-REPORT.md`](docs/VALIDATION-REPORT.md).

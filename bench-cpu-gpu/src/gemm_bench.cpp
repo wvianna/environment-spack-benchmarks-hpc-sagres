@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <iomanip>
 #include <iostream>
@@ -104,6 +105,52 @@ double max_abs_diff(const std::vector<float>& a, const std::vector<float>& b) {
   return m;
 }
 
+// Nota 10b: estatisticas descritivas das repeticoes. A mediana sozinha nao mostra
+// dispersao, entao reportamos tambem media, desvio padrao amostral (divisor n-1),
+// minimo, maximo e coeficiente de variacao (CV = desvio/media). As amostras
+// individuais viajam no CSV para que a analise possa ser refeita sem reexecutar.
+struct Stats {
+  double median=0, mean=0, stddev=0, min=0, max=0, cv_pct=0;
+  std::string samples;  // tempos separados por ';' na ordem de medicao
+};
+
+// summarize recebe o vetor POR VALOR: ordena a propria copia para achar a mediana
+// sem destruir a ordem cronologica que o chamador ainda pode querer.
+Stats summarize(std::vector<double> t) {
+  Stats s;
+  if (t.empty()) return s;
+  char buf[32];
+  for (size_t i=0;i<t.size();++i) {
+    std::snprintf(buf,sizeof(buf),"%.10g",t[i]);
+    if (i) s.samples += ";";
+    s.samples += buf;
+  }
+  std::sort(t.begin(),t.end());
+  s.median = t[t.size()/2];
+  s.min = t.front();
+  s.max = t.back();
+  // Nota 10c: acumular em double evita perda de precisao que ocorreria ao somar
+  // milissegundos em float. O divisor n-1 (variancia amostral) e o correto quando
+  // as repeticoes sao uma amostra do comportamento, nao a populacao inteira.
+  double sum = std::accumulate(t.begin(),t.end(),0.0);
+  s.mean = sum / static_cast<double>(t.size());
+  double acc = 0.0;
+  for (double x : t) acc += (x-s.mean)*(x-s.mean);
+  s.stddev = t.size()>1 ? std::sqrt(acc/static_cast<double>(t.size()-1)) : 0.0;
+  s.cv_pct = s.mean>0 ? 100.0*s.stddev/s.mean : 0.0;
+  return s;
+}
+
+// Nota 10d: GFLOP/s e uma transformacao nao linear do tempo (1/t). Calcular a
+// media de GFLOP/s a partir da media de tempo daria um valor errado, entao
+// convertemos cada amostra e resumimos o conjunto transformado.
+Stats gflops_stats(int n, const std::vector<double>& times) {
+  std::vector<double> g;
+  g.reserve(times.size());
+  for (double t : times) g.push_back(gflops(n,t));
+  return summarize(g);
+}
+
 // Nota 11: versao de referencia em CPU. Dois detalhes metodologicos:
 // (a) o laco roda reps+1 vezes e descarta r==0, porque a primeira chamada paga
 //     custos de primeiro toque na memoria e de ajuste de threads do OpenBLAS;
@@ -125,11 +172,19 @@ void cpu(const Args& a, const std::vector<float>& A, const std::vector<float>& B
     // em ponto flutuante, que e a unidade usada pela formula de GFLOP/s.
     if (r>0) times.push_back(std::chrono::duration<double>(t1-t0).count());
   }
-  std::sort(times.begin(),times.end());
-  double sec=times[times.size()/2];
+  Stats s = summarize(times);
+  Stats g = gflops_stats(a.n, times);
   std::cout << "mode=cpu,n="<<a.n<<",reps="<<a.reps
-            <<",median_s="<<std::setprecision(8)<<sec
-            <<",gflops="<<gflops(a.n,sec)<<"\n";
+            <<",median_s="<<std::setprecision(8)<<s.median
+            <<",mean_s="<<s.mean
+            <<",stddev_s="<<s.stddev
+            <<",min_s="<<s.min
+            <<",max_s="<<s.max
+            <<",cv_pct="<<s.cv_pct
+            <<",gflops="<<gflops(a.n,s.median)
+            <<",gflops_mean="<<g.mean
+            <<",gflops_stddev="<<g.stddev
+            <<",samples_s="<<s.samples<<"\n";
 }
 
 // Nota 14: uma GPU. O trecho ilustra o ciclo de vida tipico de memoria em CUDA:
@@ -177,8 +232,8 @@ void gpu_single(const Args& a, const std::vector<float>& A, const std::vector<fl
     auto t1=Clock::now();
     if (r>0) times.push_back(std::chrono::duration<double>(t1-t0).count());
   }
-  std::sort(times.begin(),times.end());
-  double sec=times[times.size()/2];
+  Stats s = summarize(times);
+  Stats g = gflops_stats(a.n, times);
   // Nota 20: a copia D2H e cronometrada separadamente porque, para matrizes
   // pequenas, ela domina o tempo total. A saida reporta tres grandezas
   // distintas: o tempo do kernel, os tempos de transferencia e o tempo
@@ -189,11 +244,27 @@ void gpu_single(const Args& a, const std::vector<float>& A, const std::vector<fl
   auto copy1=Clock::now();
   double transfer_in=std::chrono::duration<double>(total1-total0).count();
   double transfer_out=std::chrono::duration<double>(copy1-copy0).count();
+  // Nota 20b: as transferencias sao medidas uma vez, mas variam junto com o
+  // kernel. Reconstruir o end-to-end por amostra permite reportar a dispersao
+  // do caminho completo, nao so a do kernel.
+  std::vector<double> e2e;
+  e2e.reserve(times.size());
+  for (double t : times) e2e.push_back(transfer_in + t + transfer_out);
+  Stats e = summarize(e2e);
   std::cout << "mode=gpu,n="<<a.n<<",device="<<a.device<<",reps="<<a.reps
-    <<",median_kernel_s="<<std::setprecision(8)<<sec
-    <<",gflops="<<gflops(a.n,sec)
+    <<",median_kernel_s="<<std::setprecision(8)<<s.median
+    <<",mean_kernel_s="<<s.mean
+    <<",stddev_kernel_s="<<s.stddev
+    <<",min_kernel_s="<<s.min
+    <<",max_kernel_s="<<s.max
+    <<",cv_kernel_pct="<<s.cv_pct
+    <<",gflops="<<gflops(a.n,s.median)
+    <<",gflops_mean="<<g.mean
+    <<",gflops_stddev="<<g.stddev
     <<",h2d_s="<<transfer_in<<",d2h_s="<<transfer_out
-    <<",end_to_end_s="<<(transfer_in+sec+transfer_out)<<"\n";
+    <<",end_to_end_s="<<e.median
+    <<",stddev_e2e_s="<<e.stddev
+    <<",samples_kernel_s="<<s.samples<<"\n";
   cublasDestroy(h); cudaFree(dA); cudaFree(dB); cudaFree(dC);
 }
 
@@ -257,11 +328,19 @@ void gpu_multi(const Args& a, const std::vector<float>& A, const std::vector<flo
     CUDA_CHECK(cudaMemcpy(C.data()+(size_t)d.offset*a.n,d.c,
       (size_t)d.rows*a.n*sizeof(float),cudaMemcpyDeviceToHost));
   }
-  std::sort(times.begin(),times.end());
-  double sec=times[times.size()/2];
+  Stats s = summarize(times);
+  Stats g = gflops_stats(a.n, times);
   std::cout << "mode=multi-gpu,n="<<a.n<<",devices=2,reps="<<a.reps
-    <<",median_kernel_s="<<std::setprecision(8)<<sec
-    <<",gflops="<<gflops(a.n,sec)<<"\n";
+    <<",median_kernel_s="<<std::setprecision(8)<<s.median
+    <<",mean_kernel_s="<<s.mean
+    <<",stddev_kernel_s="<<s.stddev
+    <<",min_kernel_s="<<s.min
+    <<",max_kernel_s="<<s.max
+    <<",cv_kernel_pct="<<s.cv_pct
+    <<",gflops="<<gflops(a.n,s.median)
+    <<",gflops_mean="<<g.mean
+    <<",gflops_stddev="<<g.stddev
+    <<",samples_kernel_s="<<s.samples<<"\n";
   for(auto& d:ds) {
     CUDA_CHECK(cudaSetDevice(d.id)); cublasDestroy(d.h);
     cudaFree(d.a); cudaFree(d.b); cudaFree(d.c);

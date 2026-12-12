@@ -10,16 +10,17 @@
 
 | Status | Quantidade |
 |---|---|
-| APROVADO | 7 |
+| APROVADO | 10 |
 | REPROVADO | 0 |
 | INCONCLUSIVO | 1 |
 | NÃO EXECUTADO | 0 |
 | PENDENTE | 0 |
 
 **Conclusão:** o ambiente reutilizou todos os pacotes instalados, o mesmo binário
-funcionou em três nós e em 1/2 GPUs, e os resultados numéricos ficaram dentro da
-tolerância. A **comparação de desempenho é indicativa**, porque todos os nós estavam
-compartilhados; para publicação em janela controlada, repetir com nó exclusivo.
+funcionou em três nós e em 1/2 GPUs, os resultados numéricos ficaram dentro da
+tolerância e a campanha 3 produziu estatística descritiva (média, desvio padrão, CV)
+por configuração. A **comparação de desempenho é indicativa**, porque todos os nós
+estavam compartilhados; para publicação em janela controlada, repetir com nó exclusivo.
 
 ## 2. Testes
 
@@ -33,6 +34,9 @@ compartilhados; para publicação em janela controlada, repetir com nó exclusiv
 | T-006 | 1 GPU (cuBLAS) | `sbatch jobs/gpu-one.sbatch` | 14:37 | `27351` | 0 | `reports/gpu1-pedro-alvares-cabral-27351.csv` | APROVADO |
 | T-007 | 2 GPUs (cuBLAS) | `sbatch jobs/gpu-two.sbatch` | 14:37 | `27352` | 0 | `reports/gpu2-pedro-alvares-cabral-27352.csv` | APROVADO |
 | T-008 | janela controlada de desempenho | — | — | — | — | nós compartilhados | INCONCLUSIVO |
+| T-009 | instrumentação estatística | `./scripts/build.sh` + inspeção do CSV | 15:12 | `mgt1` | 0 | `samples_s`, `stddev_s`, `cv_pct` no CSV | APROVADO |
+| T-010 | campanha 3 (15 jobs) | `REPS=15 REPEATS=3 ./scripts/submit-all.sh` | 15:13 | `27353–27367` | 0 | 15 CSVs + 15 metadados | APROVADO |
+| T-011 | consolidação estatística | `python3 scripts/summarize.py reports` | 15:16 | `mgt1` | 0 | `results.csv` (10 linhas, 45 amostras/caso), `comparisons.csv` (6 linhas) | APROVADO |
 
 ## 3. Detalhamento
 
@@ -64,7 +68,8 @@ compartilhados; para publicação em janela controlada, repetir com nó exclusiv
 
 ### T-003 a T-007 — execução Slurm
 
-Campanha 2 (multi-nó, aprovada em A5/A4):
+Campanha 2 (multi-nó, aprovada em A5/A4): jobs 27348–27352.
+Campanha 3 (estatística): jobs 27353–27367, todos `COMPLETED` com exit 0.
 
 | Job | Nome | Nó | Estado | Elapsed | CPUs | GRES real (`scontrol`) | Exit |
 |---|---|---|---|---:|---:|---|---|
@@ -98,35 +103,57 @@ Carga dos nós na janela (`CPUS(A/I/O/T)`): `bartolomeu-dias` 32/32/0/64,
 ## 5. Validação de desempenho
 
 Condição: **todos os nós compartilhados** na janela de medição. Números
-**indicativos**, não janela controlada. Speedups calculados contra a CPU do mesmo nó.
+**indicativos**, não janela controlada. Campanha 3: 3 jobs × 15 repetições por caso
+(45 amostras). Speedups calculados contra a CPU do mesmo nó.
 
-| Nó | N | CPU (ms) | CPU GFLOP/s | GPU1 kernel (ms) | GPU1 GFLOP/s | GPU1 e2e (ms) | Speedup kernel | Speedup e2e | GPU2 kernel (ms) | GPU2 GFLOP/s | Speedup GPU2 | GPU2/GPU1 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `bartolomeu-dias` | 2048 | 39,12 | 439,17 | — | — | — | — | — | — | — | — | — |
-| `bartolomeu-dias` | 4096 | 312,12 | 440,34 | — | — | — | — | — | — | — | — | — |
-| `vasco-da-gama` | 2048 | 40,64 | 422,78 | — | — | — | — | — | — | — | — | — |
-| `vasco-da-gama` | 4096 | 318,50 | 431,51 | — | — | — | — | — | — | — | — | — |
-| `pedro-alvares-cabral` | 2048 | 40,39 | 425,30 | 5,99 | 2.868,04 | 9,95 | 6,74× | 4,06× | 3,01 | 5.699,80 | 13,40× | 1,99× |
-| `pedro-alvares-cabral` | 4096 | 314,27 | 437,33 | 47,66 | 2.883,79 | 63,23 | 6,59× | 4,97× | 24,04 | 5.718,10 | 13,08× | 1,98× |
+| Nó | N | Modo | n | Média (ms) | DP (ms) | CV % | GFLOP/s | Speedup |
+|---|---:|---|---:|---:|---:|---:|---:|---:|
+| `bartolomeu-dias` | 2048 | CPU | 45 | 39,353 | 0,262 | 0,67 | 436,6 ± 2,9 | — |
+| `bartolomeu-dias` | 4096 | CPU | 45 | 327,849 | 1,318 | 0,40 | 419,2 ± 1,7 | — |
+| `vasco-da-gama` | 2048 | CPU | 45 | 40,484 | 0,228 | 0,56 | 424,4 ± 2,4 | — |
+| `vasco-da-gama` | 4096 | CPU | 45 | 315,491 | 2,452 | 0,78 | 435,7 ± 3,4 | — |
+| `pedro-alvares-cabral` | 2048 | CPU | 45 | 40,775 | 1,430 | 3,51 | 421,8 ± 14,7 | 1,00× |
+| `pedro-alvares-cabral` | 2048 | 1 GPU | 45 | 6,026 | 0,039 | 0,65 | 2.851,3 ± 18,5 | 6,77 ± 0,24× |
+| `pedro-alvares-cabral` | 2048 | 2 GPUs | 45 | 3,013 | 0,004 | 0,12 | 5.702,8 ± 7,1 | 13,54 ± 0,47× |
+| `pedro-alvares-cabral` | 4096 | CPU | 45 | 317,612 | 5,726 | 1,80 | 432,9 ± 7,7 | 1,00× |
+| `pedro-alvares-cabral` | 4096 | 1 GPU | 45 | 47,807 | 0,161 | 0,34 | 2.874,9 ± 9,7 | 6,64 ± 0,12× |
+| `pedro-alvares-cabral` | 4096 | 2 GPUs | 45 | 23,977 | 0,158 | 0,66 | 5.732,4 ± 38,3 | 13,25 ± 0,25× |
+
+### End-to-end (1 GPU): H2D + kernel + D2H
+
+| N | Média (ms) | DP (ms) | CV % | Speedup vs CPU |
+|---:|---:|---:|---:|---:|
+| 2048 | 9,994 | 0,042 | 0,42 | 4,08 ± 0,14× |
+| 4096 | 63,345 | 0,158 | 0,25 | 5,01 ± 0,09× |
 
 ### CPU: comparação entre nós
 
-| N | Nó | CPU (ms) | GFLOP/s | Relativo ao melhor |
+| N | Nó | GFLOP/s (média ± dp) | CV | Relativo ao melhor |
 |---:|---|---:|---:|---:|
-| 2048 | `bartolomeu-dias` | 39,12 | 439,17 | 1,000× |
-| 2048 | `pedro-alvares-cabral` | 40,39 | 425,30 | 0,968× |
-| 2048 | `vasco-da-gama` | 40,64 | 422,78 | 0,963× |
-| 4096 | `bartolomeu-dias` | 312,12 | 440,34 | 1,000× |
-| 4096 | `pedro-alvares-cabral` | 314,27 | 437,33 | 0,993× |
-| 4096 | `vasco-da-gama` | 318,50 | 431,51 | 0,980× |
+| 2048 | `bartolomeu-dias` | 436,6 ± 2,9 | 0,67% | 1,000× |
+| 2048 | `vasco-da-gama` | 424,4 ± 2,4 | 0,56% | 0,972× |
+| 2048 | `pedro-alvares-cabral` | 421,8 ± 14,7 | 3,51% | 0,966× |
+| 4096 | `vasco-da-gama` | 435,7 ± 3,4 | 0,78% | 1,000× |
+| 4096 | `pedro-alvares-cabral` | 432,9 ± 7,7 | 1,80% | 0,994× |
+| 4096 | `bartolomeu-dias` | 419,2 ± 1,7 | 0,40% | 0,962× |
 
-- A dispersão entre nós foi de **3,7%** (N=2048) e **2,0%** (N=4096), compatível com
-  hardware idêntico sob carga diferente; não indica diferença arquitetural.
-- End-to-end = H2D + kernel + D2H. Para N=2048, as transferências dominam:
-  2,73 ms + 1,38 ms contra 6,00 ms de kernel.
-- 2 GPUs no mesmo nó tiveram eficiência de **1,99×** (N=2048) e **1,98×** (N=4096)
-  sobre 1 GPU — praticamente linear para a divisão por linhas.
+- A ordem entre nós **muda com N** (bartolomeu lidera em 2048, vasco em 4096), e as
+diferenças (0,6–3,8%) são da mesma ordem que a dispersão do nó GPU. Interpretação:
+**não há evidência de diferença arquitetural**, apenas de carga concorrente.
+- End-to-end = H2D + kernel + D2H. Em N=2048 as transferências somam 3,97 ms contra
+6,03 ms de kernel (39,7% do tempo total).
+- 2 GPUs no mesmo nó: **2,00 ± 0,01×** e **1,99 ± 0,01×** sobre 1 GPU.
 - **Não** é speedup multi-nó; as duas placas compartilham CPU e memória host.
+
+### Validação da estatística (T-009 a T-011)
+
+- O binário passou a emitir `stddev_s`, `cv_pct`, `min_s`, `max_s` e `samples_s`
+  (ou `*_kernel_s` nos modos GPU); conferido por inspeção direta do CSV.
+- Cada caso tem **45 amostras** = 3 jobs × 15 repetições. O desvio padrão usa divisor
+  n−1; a média de GFLOP/s é calculada por amostra, não a partir da média de tempo.
+- `comparisons.csv` propaga a incerteza: σ(S)/S = √[(σ_tc/tc)² + (σ_tg/tg)²].
+- A dispersão **entre jobs** é reportada separadamente da dispersão intra-job; na GPU
+  ela é 0,001–0,111 ms, contra 1,7–5,4 ms no caminho CPU do nó GPU.
 
 ## 6. Metadados de execução
 
@@ -146,7 +173,10 @@ Arquivos: `reports/metadata-*.txt`, `reports/*.out`, `reports/*.err`.
 ## 7. Limitações
 
 - Todos os nós estavam compartilhados; `vasco-da-gama` com 54/64 CPUs alocadas.
-- Uma única campanha de 7 repetições; não há análise de variância entre janelas.
+- Uma única janela de medição: as 45 amostras por caso vêm de uma janela de poucos
+  minutos; não capturam variação entre dias nem mudança de vizinhança no nó.
+- Sem janela exclusiva: a comparação entre nós mistura efeito de hardware (nulo,
+  pois o modelo é o mesmo) com efeito de carga concorrente.
 - Transferências H2D/D2H paginadas (`cudaMemcpy`), sem pinned memory ou streams.
 - Apenas FP32 e GEMM quadrado; não cobre outros padrões de acesso.
 - 2 GPUs no mesmo nó, sem MPI nem comunicação entre nós.

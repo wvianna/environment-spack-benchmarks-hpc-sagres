@@ -19,6 +19,6 @@ N_LIST="${N_LIST:-2048 4096}"
 for N in $N_LIST; do
   echo "### mode=cpu node=${HOST_SHORT} n=${N}"
   srun --ntasks=1 --cpu-bind=cores ./build/gemm_bench \
-    --mode cpu --n "$N" --reps "${REPS:-7}" \
+    --mode cpu --n "$N" --reps "${REPS:-15}" \
     | tee -a "reports/cpu-${HOST_SHORT}-${SLURM_JOB_ID}.csv"
 done
