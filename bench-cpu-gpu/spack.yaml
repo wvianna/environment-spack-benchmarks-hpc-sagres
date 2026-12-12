@@ -1,0 +1,34 @@
+# Ambiente Spack do benchmark GEMM FP32 (CPU OpenBLAS vs GPU cuBLAS).
+# Schema verificado em Spack 0.23.1. Manifesto versionado junto com spack.lock.
+spack:
+  specs:
+  # Versões fixadas para reprodutibilidade. Todas já existem na árvore do usuário
+  # (~/.spack/config.yaml aponta install_tree para /home/william.vianna/spack).
+  - cmake@3.27.9
+  - ninja@1.11.1
+  # threads=openmp: OMP_NUM_THREADS controla o BLAS, tornando a medição comparável.
+  - openblas@0.3.26 threads=openmp
+  # CUDA 12.4.1 institucional; compatível com o driver 550.54.14 do nó GPU.
+  - cuda@12.4.1
+
+  view: true
+  concretizer:
+    unify: true
+    reuse: true
+
+  packages:
+    # Os binários já instalados foram concretizados para target=zen.
+    # Fixar o mesmo target evita reinstalar openblas/cmake/ninja por diferença de
+    # microarquitetura entre o nó de login (zen2) e a árvore existente (zen).
+    all:
+      target: [zen]
+
+    cuda:
+      # Instalação institucional somente leitura. nvcc 12.4.131 e cuBLAS confirmados.
+      externals:
+      - spec: cuda@12.4.1
+        prefix: /opt/software/spack/opt/spack/linux-rocky8-zen/gcc-8.5.0/cuda-12.4.1-keiif6ssnp6ie2fldnbjbhuh2j55isb7
+      buildable: false
+
+  # install_tree omitido de propósito: herda ~/.spack/config.yaml (/home/william.vianna/spack).
+  # Nunca apontar para $spack/opt/spack (árvore institucional, somente leitura).

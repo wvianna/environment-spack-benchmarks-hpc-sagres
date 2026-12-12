@@ -1,0 +1,17 @@
+# Ambiente Spack e artefatos gerados
+.spack-env/
+build/
+reports/
+*.o
+*.obj
+*.mod
+*.pyc
+__pycache__/
+
+# Editor / SO
+.vscode/
+.DS_Store
+
+# Preservar manifesto, lock, fontes, scripts e documentação.
+!spack.yaml
+!spack.lock
